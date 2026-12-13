@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B9` (Scheduling core)
+**Next up:** `B10` (Bulk import)
 
 ---
 
@@ -61,7 +61,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
-| B9 | Scheduling core (state machine, requirements, visits, duplicates, QR token) | B5, B7 | [ ] | | | | |
+| B9 | Scheduling core (state machine, requirements, visits, duplicates, QR token) | B5, B7 | [x] | 2026-12-13 | 2026-12-13 | see git log | Requirements CRUD, visits create/edit/cancel/reschedule/list/day/events, duplicate check (+ uq indexes race), `transition()` ops (arrive, admit, exit incl. T14, step_out, left_before_admit, no_show(+undo), cancel, ready, late, pull_forward, correct), `createVisitTx`, `flagLateBatch`, `setInviteStatus`, `anonymiseCandidate`, `resolveQr`, search/match helpers; 25 int + 4 unit tests. **Deferred to B10:** import (preview/commit/discard, template) is excluded from B9 per plan; `unscheduled_link/add` are composed by gate/coordination from `createVisitTx(initialStatus=arrived_waiting)` + arrive/no_show_undo/reschedule; SchedulingModule not yet in AppModule (wired with the controllers that need it, by B13). Ruling: Tx-guarded UPDATE uses a row lock (`FOR UPDATE`) plus a status+version guard instead of status-only conditional UPDATE
 | B10 | Bulk import (CSV/XLSX preview and commit) | B9 | [ ] | | | | |
 | B11 | Invites and email (queue, SES/SMTP, QR PNG, SNS webhook, reconcile) | B8, B9 | [ ] | | | | |
 

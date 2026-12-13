@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import supertest from 'supertest';
 import { loadConfig } from '../../src/config/app-config';
+import { SettingsService } from '../../src/config/settings.service';
 import {
   Clock, CommonModule, CsrfGuard, DeviceGuard, RequestContext, RolesGuard, ThrottleGuard, configureApp,
 } from '../../src/common';
@@ -34,12 +35,15 @@ export const TEST_ENV = {
   APP_BASE_URL: 'http://localhost:5173',
 };
 
-export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; imports?: Type[]; sessionGuard?: Type } = {}) {
+export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; imports?: Type[]; sessionGuard?: Type; withSettings?: boolean } = {}) {
   const config = loadConfig({ ...TEST_ENV, DATABASE_URL: process.env.DATABASE_URL });
   const clock = opts.clock ?? new MutableClock();
 
   @Global()
-  @Module({ providers: [{ provide: 'APP_CONFIG', useValue: config }], exports: ['APP_CONFIG'] })
+  @Module({
+    providers: [{ provide: 'APP_CONFIG', useValue: config }, ...(opts.withSettings ? [SettingsService] : [])],
+    exports: ['APP_CONFIG', ...(opts.withSettings ? [SettingsService] : [])],
+  })
   class TestConfigModule {}
 
   @Module({
