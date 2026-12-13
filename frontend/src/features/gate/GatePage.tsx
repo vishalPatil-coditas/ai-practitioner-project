@@ -105,7 +105,8 @@ export default function GatePage() {
   }), [visits, now]);
 
   const searching = trimmed.length >= 2;
-  const shown = searching ? (search.data ?? []) : lists[tab];
+  const fresh = new Map(visits.map((v) => [v.id, v]));
+  const shown = searching ? (search.data ?? []).map((v) => fresh.get(v.id) ?? v) : lists[tab];
   const selected = [...visits, ...(search.data ?? [])].find((v) => v.id === sel) ?? null;
 
   if (!me) return null;
