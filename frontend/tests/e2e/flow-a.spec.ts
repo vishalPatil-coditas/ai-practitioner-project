@@ -62,6 +62,7 @@ test('axe: no serious/critical issues on login and gate', async ({ page }) => {
 
 test('Offline: banner appears within 2 s', async ({ page, context }) => {
   await guardLogin(page);
+  await expect(page.getByRole('button', { name: 'Scan QR' })).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByRole('alert').filter({ hasText: 'You are offline' })).toBeVisible({ timeout: 2000 });
   await context.setOffline(false);

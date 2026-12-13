@@ -16,11 +16,11 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 | E6 | Forgotten exit: end-of-day report and correction | Verified (backend) | `scheduling.int-spec.ts` closeOpen, `admin.int-spec.ts` corrections. Correction matrix items T-A..T-E are TBD in the spec |
 | E7 | Pass not returned is blocked until Admin clears | Verified | `pass-admit.int-spec.ts`, `admin.int-spec.ts` |
 | E8 | Admin lowers N below the current inside count | Verified | `pass-admit.int-spec.ts` POOL_FULL path |
-| E9 | No-show turns up later; TA undoes with reason | Partial | Backend `coordination.int-spec.ts`. Dashboard now uses a Sheet for the reason; not browser-tested |
+| E9 | No-show turns up later; TA undoes with reason | Partial (UI) | Backend `coordination.int-spec.ts`. Dashboard now uses a Sheet for the reason; not browser-tested |
 | E10 | Two requirements on one day | Open | Spec question O5 is unanswered; one visit per candidate per day is enforced (D21) |
 | E11 | Gate offline: paper fallback, flagged back-entry | Partial | Back-entry rule (60 s, `BACKDATE_INVALID`) verified in `scheduling.int-spec.ts`; offline banner (≤2 s) verified in Playwright. Gate UI for entering back-dated times is not built |
 | E12 | Left before admit | Verified | `gate-api.int-spec.ts`, state machine spec |
-| E13 | Pull-forward declined; try next | Verified (backend) | `coordination.int-spec.ts` `SLOT_NOT_EARLIER` |
+| E13 | Pull-forward declined; try next | Verified | `coordination.int-spec.ts` `SLOT_NOT_EARLIER`; Playwright Flow B (suggestions sheet, slot-time picker, move) |
 | E14 | Invite email bounce flagged | Verified | `invites.int-spec.ts`; Schedule page shows "Invite failed" (checked in Chrome) |
 | E15 | Shift change on shared device | Verified (backend) | Sessions/lock/switch user tests; wrong-PIN lock Playwright test. Per-user attribution in `audit.int-spec.ts` |
 

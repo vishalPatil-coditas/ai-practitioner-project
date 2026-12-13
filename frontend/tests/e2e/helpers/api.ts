@@ -15,7 +15,12 @@ async function login(username: string, secret: string) {
 }
 
 async function call(method: string, path: string, cookie: string, body?: unknown, extra: Record<string, string> = {}): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const r = await fetch(B + path, { method, headers: { ...base, ...extra, Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+  let r = await fetch(B + path, { method, headers: { ...base, ...extra, Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+  for (let i = 0; i < 4 && r.status === 429; i++) {
+    const wait = Number(r.headers.get('retry-after') ?? 3) + 1;
+    await new Promise((res) => setTimeout(res, wait * 1000));
+    r = await fetch(B + path, { method, headers: { ...base, ...extra, Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+  }
   const t = await r.text();
   const j = (t ? JSON.parse(t) : {}) as { data: unknown; error?: { code: string } };
   if (!r.ok) throw new Error(`${path} -> ${r.status} ${j.error?.code} ${JSON.stringify((j.error as { details?: unknown } | undefined)?.details)}`);
