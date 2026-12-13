@@ -26,3 +26,16 @@ export class VisitContactNotedEvent extends DomainEvent {
   readonly eventName = EventNames.VisitContactNoted;
   constructor(readonly ref: VisitRef) { super(); }
 }
+
+export class AlertCreatedEvent extends DomainEvent {
+  readonly eventName = EventNames.AlertCreated;
+  constructor(readonly alert: unknown) { super(); }
+}
+export class AlertUpdatedEvent extends DomainEvent {
+  readonly eventName = EventNames.AlertUpdated;
+  constructor(readonly alert: unknown) { super(); }
+}
+export class UnscheduledResolvedEvent extends DomainEvent {
+  readonly eventName = EventNames.UnscheduledResolved;
+  constructor(readonly unscheduledId: string, readonly status: string, readonly visitId?: string) { super(); }
+}

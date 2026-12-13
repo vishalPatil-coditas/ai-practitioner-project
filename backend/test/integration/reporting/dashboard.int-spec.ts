@@ -44,7 +44,7 @@ async function seedDay() {
 
 beforeAll(async () => {
   await resetDb();
-  t = await createHttpApp([], { imports: [ReportingModule], withSettings: true });
+  t = await createHttpApp([], { imports: [ReportingModule], withSettings: true, stubJobs: true });
   clock = t.clock as unknown as MutableClock;
 });
 afterAll(async () => { await t.app.close(); await closeDb(); });

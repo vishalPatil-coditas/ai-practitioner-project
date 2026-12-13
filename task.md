@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B15` (Unscheduled resolution, alerts, alert jobs)
+**Next up:** `B17` (Reports: history, metrics, CSV export, end-of-day)
 
 ---
 
@@ -81,7 +81,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
 | B14 | Ready, late check, no-show, pull-forward, contact notes | B13 | [x] | 2026-12-13 | 2026-12-13 | see git log | Ready flag (idempotent, queue position kept), `late-check` job (office days, today only, one tx, events), no-show confirm/undo (precedence, ready cleared), pull-forward suggestions + apply (SLOT_NOT_EARLIER, slotEnd shift, replacesVisitId, notifyCandidate), contact notes (version bump, [removed] for anonymised, text never in VisitEvent); events carry `ref` for realtime; 11 int tests. Ruling: pull-forward is audited as the `pulled_forward` VisitEvent only (visit.* never goes to AuditLog, audit R3/AUDIT-Q8 beats coordination C-17 wording). CoordinationModule not in AppModule yet (B20) |
-| B15 | Unscheduled resolution, alerts, alert jobs | B8, B14 | [ ] | | | | |
+| B15 | Unscheduled resolution, alerts, alert jobs | B8, B14 | [x] | 2026-12-13 | 2026-12-13 | see git log | AlertsService (ON CONFLICT dedupe, resolve, ack idempotent + bulk, list/summary/snapshot feed, read-time projections, titles), listeners per C-34, `passes-full-check` (office hours, threshold, no re-mint while unresolved), `alerts-reconcile`, unscheduled matches + resolve (add_to_today, link_visit x3 cases, turn_away) in one tx, `rescheduleTx`/`silentBackdate`/`createVisitTx(candidate.id)` added to scheduling; reporting snapshot now carries alerts; 17 int tests. Fixes found by the full run: pass classify race (PASS_IN_USE vs POOL_FULL), realtime/dashboard tests stub jobs. CoordinationModule/jobs wiring into AppModule is B20 |
 
 ## Phase 5 — Reporting and admin (M5)
 

@@ -18,9 +18,9 @@ export class UnscheduledService {
     private readonly ctx: RequestContext,
   ) {}
 
-  private async withRecorder(rows: Parameters<typeof toUnscheduledDto>[0][]): Promise<UnscheduledArrivalDTO[]> {
+  private async withRecorder(rows: Parameters<typeof toUnscheduledDto>[0][], db: TxClient | PrismaService = this.prisma): Promise<UnscheduledArrivalDTO[]> {
     const ids = [...new Set(rows.map((r) => r.recordedById))];
-    const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } }) : [];
+    const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } }) : [];
     const names = new Map(users.map((u) => [u.id, u.displayName]));
     return rows.map((r) => toUnscheduledDto({ ...r, recordedBy: { id: r.recordedById, displayName: names.get(r.recordedById) ?? '' } }));
   }
@@ -71,10 +71,11 @@ export class UnscheduledService {
     return tx.unscheduledArrival.findUniqueOrThrow({ where: { id: p.id } });
   }
 
-  async get(id: string): Promise<UnscheduledArrivalDTO> {
-    const row = await this.prisma.unscheduledArrival.findUnique({ where: { id } });
+  async get(id: string, tx?: TxClient): Promise<UnscheduledArrivalDTO> {
+    const db = this.prisma.client(tx);
+    const row = await db.unscheduledArrival.findUnique({ where: { id } });
     if (!row) throw new AppError('NOT_FOUND', { message: 'Arrival not found' });
-    return (await this.withRecorder([row]))[0]!;
+    return (await this.withRecorder([row], db))[0]!;
   }
 
   async list(date: string, status?: UnscheduledStatus): Promise<UnscheduledArrivalDTO[]> {

@@ -38,6 +38,8 @@ export interface TransitionCtx {
   /** Extra non-PII keys merged into the event data (e.g. pull-forward `replacesVisitId`). */
   extra?: Record<string, unknown>;
   set?: CorrectionSet;
+  /** Linked arrivals use the recorded time without flagging back-entry (C-29). */
+  silentBackdate?: boolean;
   /** Explicit "now" (jobs, tests). Defaults to the Clock. */
   at?: Date;
 }
@@ -163,6 +165,7 @@ export class VisitsService {
     if (at < startOfIstDay(dbDateToIso(v.visitDate))) throw bad('before_visit_date');
     const last = await tx.visitEvent.findFirst({ where: { visitId: v.id, toStatus: { not: null } }, orderBy: { occurredAt: 'desc' }, select: { occurredAt: true } });
     if (last && at < last.occurredAt) throw bad('before_previous_event');
+    if (c.silentBackdate) return { at, backEntered: false };
     if (now.getTime() - at.getTime() <= 60_000) return { at: now, backEntered: false };
     return { at, backEntered: true };
   }
@@ -365,7 +368,7 @@ export class VisitsService {
   async createVisitTx(
     tx: TxClient,
     input: {
-      candidate: { name: string; email?: string | null; phone: string | null };
+      candidate: { name: string; email?: string | null; phone: string | null; id?: string };
       requirementId: string;
       visitDate: string;
       slotStart: Date;
@@ -380,7 +383,9 @@ export class VisitsService {
     if (!req.active && !opts.allowArchivedRequirement) throw new AppError('REQUIREMENT_ARCHIVED', { message: 'This requirement is archived' });
     const phone = input.candidate.phone ?? null;
     await this.duplicates.assertNone(tx, { email: input.candidate.email, phone, visitDate: input.visitDate });
-    const candidate = input.candidate.email
+    const candidate = input.candidate.id
+      ? await tx.candidate.findUniqueOrThrow({ where: { id: input.candidate.id } })
+      : input.candidate.email
       ? (await this.candidates.resolve(tx, { name: input.candidate.name, email: input.candidate.email, phone: phone ?? '' })).candidate
       : await tx.candidate.create({ data: { name: input.candidate.name, email: null, phone } });
     const unscheduled = opts.source === 'unscheduled';
@@ -531,10 +536,32 @@ export class VisitsService {
     });
   }
 
+  /** T10 body: new visit on another date, old visit rescheduled. Shared by POST reschedule and unscheduled linking (T12c). */
+  async rescheduleTx(
+    tx: TxClient,
+    old: Visit,
+    input: { visitDate: string; slotStart: Date; slotEnd?: Date | null },
+    opts: { initialStatus?: 'scheduled' | 'arrived_waiting'; arrivedAt?: Date; skipSlotRules?: boolean } = {},
+  ): Promise<{ old: Visit; created: Visit }> {
+    const now = this.clock.now();
+    const cand = await tx.candidate.findUniqueOrThrow({ where: { id: old.candidateId } });
+    const created = await this.createVisitTx(
+      tx,
+      { candidate: { id: cand.id, name: cand.name, email: cand.email, phone: cand.phone }, requirementId: old.requirementId, visitDate: input.visitDate, slotStart: input.slotStart, slotEnd: input.slotEnd ?? null, panelText: old.panelText, notes: old.notes },
+      { source: 'manual', rescheduledFromId: old.id, allowArchivedRequirement: true, initialStatus: opts.initialStatus, arrivedAt: opts.arrivedAt },
+    );
+    const oldUpdated = await this.write(tx, old, { status: 'rescheduled', ready: false, qrInvalidatedAt: now });
+    await this.appendEvent(
+      tx, old.id, 'rescheduled',
+      { before: { visitId: old.id, visitDate: dbDateToIso(old.visitDate) }, after: { visitId: created.id, visitDate: input.visitDate } },
+      { fromStatus: old.status, toStatus: 'rescheduled' },
+    );
+    return { old: oldUpdated, created };
+  }
+
   async reschedule(id: string, input: RescheduleInput, expectedVersion: number): Promise<{ old: VisitDTO; new: VisitDTO }> {
     const settings = await this.settings.get();
     const today = todayIst(this.clock);
-    const now = this.clock.now();
     return this.guardDuplicates(input.visitDate, {}, () =>
       this.prisma.transaction(async (tx) => {
         const old = await this.load(tx, id);
@@ -546,20 +573,9 @@ export class VisitsService {
           throw new AppError('VISIT_DATE_INVALID', { message: 'The new date must differ from the current one', details: [{ path: 'visitDate', message: 'must differ from the current date' }] });
         }
         assertVisitSlot(settings, today, input.visitDate, input.slotStart, input.slotEnd);
-        const cand = await tx.candidate.findUniqueOrThrow({ where: { id: old.candidateId } });
-        const created = await this.createVisitTx(
-          tx,
-          { candidate: { name: cand.name, email: cand.email, phone: cand.phone }, requirementId: old.requirementId, visitDate: input.visitDate, slotStart: input.slotStart, slotEnd: input.slotEnd ?? null, panelText: old.panelText, notes: old.notes },
-          { source: 'manual', rescheduledFromId: old.id, allowArchivedRequirement: true },
-        );
-        const oldUpdated = await this.write(tx, old, { status: 'rescheduled', ready: false, qrInvalidatedAt: now });
-        await this.appendEvent(
-          tx, old.id, 'rescheduled',
-          { before: { visitId: old.id, visitDate: dbDateToIso(old.visitDate) }, after: { visitId: created.id, visitDate: input.visitDate } },
-          { fromStatus: old.status, toStatus: 'rescheduled' },
-        );
-        this.bus.publishAfterCommit(tx, new VisitRescheduledEvent(this.ref(oldUpdated), this.ref(created)));
-        return { old: await this.dto(tx, old.id), new: await this.dto(tx, created.id) };
+        const r = await this.rescheduleTx(tx, old, input);
+        this.bus.publishAfterCommit(tx, new VisitRescheduledEvent(this.ref(r.old), this.ref(r.created)));
+        return { old: await this.dto(tx, old.id), new: await this.dto(tx, r.created.id) };
       }),
     );
   }

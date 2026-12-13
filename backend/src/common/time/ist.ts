@@ -95,3 +95,6 @@ export function isoToDbDate(s: IsoDateString): Date {
   return new Date(Date.UTC(y, mo - 1, d));
 }
 
+
+/** Whole seconds since the epoch: stable part of alert dedupe keys. */
+export const epochSeconds = (d: Date): number => Math.floor(d.getTime() / 1000);

@@ -52,6 +52,8 @@ export class PassService {
     if (pass.state === 'blocked') return new AppError('PASS_BLOCKED', { message: 'That pass is blocked' });
     if (pass.state === 'in_use') return new AppError('PASS_IN_USE', { message: 'That pass is already in use' });
     const s = await this.query.summary(tx);
+    // The pass looked taken when the UPDATE ran but was released before this re-read: it was in use (a race), the pool is not full.
+    if (s.inUse < s.total) return new AppError('PASS_IN_USE', { message: 'That pass was in use a moment ago' });
     return new AppError('POOL_FULL', { message: 'No pass can be issued right now', details: { free: s.free, total: s.total } });
   }
 

@@ -54,7 +54,7 @@ const slot = (hhmm: string, date = '2026-12-12') => `${date}T${hhmm}:00+05:30`;
 
 beforeAll(async () => {
   await resetDb();
-  t = await createHttpApp([], { imports: [AuthModule, UsersModule, SchedulingModule, GateModule, ReportingModule, RealtimeModule], sessionGuard: SessionGuard, withSettings: true });
+  t = await createHttpApp([], { imports: [AuthModule, UsersModule, SchedulingModule, GateModule, ReportingModule, RealtimeModule], sessionGuard: SessionGuard, withSettings: true, stubJobs: true });
   await t.app.listen(0, '127.0.0.1');
   url = `http://127.0.0.1:${(t.app.getHttpServer().address() as AddressInfo).port}`;
   clock = t.clock as unknown as MutableClock;
@@ -131,7 +131,7 @@ describe('fan-out and payload scope', () => {
     const gotStaff = record(st); const gotGate = record(sg);
     const admit = await t.http.post(`/api/v1/gate/visits/${v.id}/admit`).set(sec.headers).send({ passNumber: 5 });
     expect(admit.status).toBe(200);
-    await wait(() => gotStaff.some((g) => g.ev === 'passes.updated') && gotGate.some((g) => g.ev === 'passes.updated'));
+    await wait(() => ['passes.updated', 'visit.upsert'].every((ev) => gotStaff.some((g) => g.ev === ev) && gotGate.some((g) => g.ev === ev)));
     const p = gotStaff.find((g) => g.ev === 'passes.updated')!.data;
     expect(p.passes).toEqual({ total: 15, inUse: 1, free: 14, blocked: 0 });
     expect(p.changed.map((x: { number: number; state: string }) => [x.number, x.state])).toEqual([[5, 'in_use']]);
