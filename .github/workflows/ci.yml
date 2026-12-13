@@ -1,0 +1,43 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  TZ: Asia/Kolkata
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - name: Lint (eslint + layering)
+        run: npm run lint && npm run lint:deps
+      - run: npm run typecheck
+      - name: Unit
+        run: npm run test:unit
+      # Stages below activate as their harness lands (B1 migrations C1-C10, B4 integration/e2e, B20 contract + coverage gate).
+      - name: Integration
+        run: npm run test:int
+      - name: E2E
+        run: npm run test:e2e
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit / component
+        run: npm run test
+      - run: npm run build

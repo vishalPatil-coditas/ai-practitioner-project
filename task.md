@@ -2,8 +2,8 @@
 
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
-**Last updated:** 2026-12-13 (product decisions applied to plan, build items PD1–PD6 added) · **Current milestone:** M0 (not started — planning complete, no code written)
-**Next up:** `P0` (Repo, tooling, CI)
+**Last updated:** 2026-12-13 (P0 done) · **Current milestone:** M0 (scaffold done; M1 next)
+**Next up:** `B1` (Database schema, migrations, seeds)
 
 ---
 
@@ -30,7 +30,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | 17 spec-conflict decisions ratified (plan.md "Decisions to ratify") | [x] | 2026-12-13, all as recommended |
 | Spec edits for decisions 1–6 applied (coordination, realtime, audit, auth, users, root backend, frontend services) | [x] | 2026-12-13. A later search may still find old wording elsewhere |
 | Decision 13 (staff touch target 36 px vs N12 "≥48 px") | [x] | 2026-12-13, decided on judgment at the user's direction: N12 ("usable by non-technical staff after 10 minutes of training; large touch targets") is about the Security gate screen. Gate: ≥48 px, primary actions ≥64 px. TA/Admin desktop: 36 px, which clears WCAG 2.2 AA minimum target size (24 px). Revisit only if the product owner objects |
-| Initial git commit of `requirement.md`, specs, `plan.md`, `task.md` | [ ] | Repo has no commits yet. Done as part of `P0` |
+| Initial git commit of `requirement.md`, specs, `plan.md`, `task.md` | [x] | Already committed before P0 |
 | Product decisions (`product-decisions.md`, accepted 2026-12-13) applied to backend `common`, `config`, `database` (+ migrations, seeds), `test` specs, `plan.md`, `task.md` | [x] | 2026-12-13. Module specs, root `backend/SPEC.md`, `requirement.md` and frontend specs are updated by other sessions |
 | Strict body validation (PD-R2: unknown body keys ⇒ 422) client-compatibility check before switch-on | [ ] | Engineering: confirm no existing client code (frontend request builders, MSW handlers, scripts) sends extra keys, fix them first, then enable. Checked during F2/F6/F10 |
 
@@ -40,7 +40,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
-| P0 | Repo, tooling, CI (both apps, docker compose, dependency-cruiser, lint bans, CI stages) | — | [ ] | | | | |
+| P0 | Repo, tooling, CI (both apps, docker compose, dependency-cruiser, lint bans, CI stages) | — | [x] | 2026-12-13 | 2026-12-13 | see git log | Scaffold only. Docker not available locally, so compose file and CI were not executed; unit/lint/typecheck/build verified for both apps. Lint bans for raw hex/palette classes land in F1 with tokens. CI integration/e2e stages run with no tests until B1/B4 |
 
 ## Phase 1 — Backend foundation (M1)
 
@@ -182,3 +182,4 @@ Append one row per session. Newest at the bottom.
 |---|---|---|---|---|
 | 2026-12-13 | Reviewed `requirement.md` and all 38 SPEC.md files; wrote `plan.md`; ratified 17 spec-conflict decisions; applied six spec edits; created this tracker. No code written | — | — | P0 |
 | 2026-12-13 | Applied the accepted product decisions to the `common`, `config`, `database` (+ migrations, seeds) and `test` specs, `plan.md` and this tracker; added build items PD1–PD6 and the R2 strict-body client-compatibility note. No code written, nothing marked done | — | — | P0 |
+| 2026-12-13 | Implemented P0: backend (Nest, jest, dependency-cruiser layering, time-ban lint) and frontend (Vite/React/TS, ESLint layer ladder, fetch ban) scaffolds, CI workflow. Docker unavailable locally | P0 | — | B1 |
