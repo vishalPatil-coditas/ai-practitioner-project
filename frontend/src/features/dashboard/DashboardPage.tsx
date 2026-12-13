@@ -87,7 +87,7 @@ export default function DashboardPage() {
     .filter((v) => v.source !== 'unscheduled' || v.status !== 'rescheduled')
     .filter((v) => !status || v.status === status)
     .filter((v) => !q || v.candidate.name.toLowerCase().includes(q.toLowerCase()) || (v.candidate.phone ?? '').includes(q))
-    .sort((a, b) => a.slotStart.localeCompare(b.slotStart) || a.candidate.name.localeCompare(b.candidate.name)), [snap, status, q]);
+    .sort((a, b) => Date.parse(a.slotStart) - Date.parse(b.slotStart) || a.candidate.name.localeCompare(b.candidate.name)), [snap, status, q]);
 
   const setParam = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);

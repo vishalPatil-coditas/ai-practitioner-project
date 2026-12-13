@@ -26,7 +26,7 @@ const featureRules = features.map((f) => ({
 }));
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'playwright-report/**'] },
+  { ignores: ['dist/**', '.vite/**', 'dev-dist/**', 'node_modules/**', 'coverage/**', 'playwright-report/**'] },
   ...tseslint.configs.recommended,
   {
     files: ['src/**/*.{ts,tsx}'],
