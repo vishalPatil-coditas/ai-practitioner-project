@@ -234,6 +234,7 @@ export class VisitsService {
     const patch: Prisma.VisitUncheckedUpdateInput = { status: t.to };
     const data: Record<string, unknown> = {};
     let reason = c.reason?.trim() || undefined;
+    let eventType: VisitEventType = t.event;
 
     switch (tableOp) {
       case 'arrive':
@@ -256,7 +257,9 @@ export class VisitsService {
         break;
       }
       case 'left_before_admit':
-        Object.assign(patch, { exitedAt: at, leftBeforeAdmit: true, ready: false, totalWaitSec: { increment: sec(previous.arrivedAt, at) } });
+        // G-17 / I6: the sub-flag only applies when the visit was never admitted; a re-entry that leaves again is a plain exit.
+        Object.assign(patch, { exitedAt: at, leftBeforeAdmit: !previous.firstAdmittedAt, ready: false, totalWaitSec: { increment: sec(previous.arrivedAt, at) } });
+        if (previous.firstAdmittedAt) { eventType = 'exited'; data.reEntryAbandoned = true; }
         break;
       case 'no_show':
         if (!previous.late) throw invalid({ reason: 'not_late' });
@@ -275,7 +278,7 @@ export class VisitsService {
     }
     if (backEntered) patch.backEntered = true;
     const visit = await this.write(tx, previous, patch);
-    await this.appendEvent(tx, visitId, t.event, Object.keys(data).length ? data : null, { fromStatus: previous.status, toStatus: t.to, occurredAt: at, backEntered, reason });
+    await this.appendEvent(tx, visitId, eventType, Object.keys(data).length ? data : null, { fromStatus: previous.status, toStatus: t.to, occurredAt: at, backEntered, reason });
     return { visit, previous, changed: true };
   }
 

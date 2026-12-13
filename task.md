@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B13` (Gate operations)
+**Next up:** `B16` (Reporting dashboard read model)
 
 ---
 
@@ -70,7 +70,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
 | B12 | Pass service and atomic admit | B9 | [x] | 2026-12-13 | 2026-12-13 | see git log | `PassService` (allocate with pool-lock assertion, release, block, unblock, syncPassNumbers), `PassQueryService`, `GateService.admit/exit/stepOut` (pool lock → visit → pass, rollback on pass failure), classified errors, 3 s lock timeout ⇒ 503, back-entry (60 s rule, `BACKDATE_INVALID{reason}`) in `VisitsService`; 14 int tests incl. 30-way contention ×3 rounds, same-pass, double-admit, N lowered, sync-vs-admit races. Controllers/`GateVisitDTO`/arrive/close-open land in B13
-| B13 | Gate operations (scan, search, arrive, exit, unscheduled, close-open) | B12 | [ ] | | | | |
+| B13 | Gate operations (scan, search, arrive, exit, unscheduled, close-open) | B12 | [x] | 2026-12-13 | 2026-12-13 | see git log | scan (full/bare token, QR error details), search (prefix rank), match, snapshot (weak ETag, root shape), tabs, arrive/admit/exit/step-out/left-before-admit/close-open (T14 rules), passes list/block, unscheduled arrivals (create/dedupe/ALREADY_SCHEDULED_TODAY/list scope), `markResolved`/`anonymise`; Security-safe `GateVisitDTO`; 15 int tests. `left_before_admit` keeps I6 (re-entry that leaves again is an `exited` event with `reEntryAbandoned`). Rate bucket GATE_SCAN is shared by scan+search. GateModule not in AppModule yet (B20 wiring)
 | B16 | Reporting: dashboard read model (counters, snapshot, `LiveReadService`) | B13 | [ ] | | | | Numbered out of sequence on purpose (M3 needs it before coordination) |
 | B19 | Realtime gateway (Socket.IO) | B7, B16 | [ ] | | | | |
 
