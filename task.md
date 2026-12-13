@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B17` (Reports: history, metrics, CSV export, end-of-day)
+**Next up:** `B18` (Admin: settings, audit viewer, corrections, unblock, anonymise, retention)
 
 ---
 
@@ -87,7 +87,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
-| B17 | Reports: history, metrics, CSV export, end-of-day | B15, B16 | [ ] | | | | |
+| B17 | Reports: history, metrics, CSV export, end-of-day | B15, B16 | [x] | 2026-12-13 | 2026-12-13 | see git log | History (filters, literal q via escapeLike, sort allow-list NULLs last, paging), metrics (SQL aggregates, W/I samples, rates, peak concurrency by window sum), CSV exports (BOM/CRLF/injection guard/IST, audit row before streaming, shared 6/min bucket, 2 concurrent), EOD report with role scope, `eod-report` + `morning-carryover` jobs (markers, counted alerts); 9 int tests. Found: Prisma `contains` does not escape % and _ → added `escapeLike` and applied to users/requirements/visits/history. **Deferred:** past-day metrics LRU cache + admin invalidation (P-12/P-34), EXPLAIN/perf budgets (P-26/P-27, with H1). ReportingModule not in AppModule yet (B20) |
 | B18 | Admin (settings, audit viewer, corrections, unblock, anonymise, retention) | B11, B15 | [ ] | | | | |
 | B20 | Backend end-to-end, contract snapshot, load smoke | B17, B18, B19 | [ ] | | | | |
 

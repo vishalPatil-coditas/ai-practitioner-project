@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { Clock, decodeCursor, isoToDbDate, parseSort, sliceCursorPage, todayIst, AppError } from '../../../common';
+import { Clock, decodeCursor, escapeLike, isoToDbDate, parseSort, sliceCursorPage, todayIst, AppError } from '../../../common';
 import { PrismaService } from '../../../database';
 import { VISIT_INCLUDE, toVisitDto, toVisitEventDto, type VisitDTO, type VisitEventDTO } from '../dto/visit.dto';
 import type { ListVisitsFilters } from '../dto/scheduling.schemas';
@@ -44,7 +44,7 @@ export class VisitsQueryService {
       ...(f.ready !== undefined ? { ready: f.ready } : {}),
       ...(f.inviteStatus ? { inviteStatus: f.inviteStatus } : {}),
       ...(f.q
-        ? { candidate: { OR: [{ name: { contains: f.q, mode: 'insensitive' } }, { phone: { contains: f.q } }, { email: { contains: f.q, mode: 'insensitive' } }] } }
+        ? { candidate: { OR: [{ name: { contains: escapeLike(f.q), mode: 'insensitive' } }, { phone: { contains: escapeLike(f.q) } }, { email: { contains: escapeLike(f.q), mode: 'insensitive' } }] } }
         : {}),
     };
     const terms = parseSort(f.sort, ['slotStart', 'candidateName', 'status', 'createdAt'], [{ field: 'slotStart', dir: 'asc' }]);

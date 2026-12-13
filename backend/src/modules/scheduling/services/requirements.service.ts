@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { JobRequirement } from '@prisma/client';
-import { AppError, Clock, RequestContext, parseSort, versionConflict } from '../../../common';
+import { AppError, Clock, RequestContext, escapeLike, parseSort, versionConflict } from '../../../common';
 import { classifyPrismaError, PrismaService, type TxClient } from '../../../database';
 import { AuditService } from '../../audit';
 import { toRequirementDto, type RequirementDTO } from '../dto/visit.dto';
@@ -18,7 +18,7 @@ export class RequirementsService {
   async list(f: ListRequirementsFilters): Promise<{ items: RequirementDTO[]; total: number }> {
     const where = {
       ...(f.active === 'all' ? {} : { active: f.active === 'true' }),
-      ...(f.q ? { OR: [{ code: { contains: f.q, mode: 'insensitive' as const } }, { title: { contains: f.q, mode: 'insensitive' as const } }] } : {}),
+      ...(f.q ? { OR: [{ code: { contains: escapeLike(f.q), mode: 'insensitive' as const } }, { title: { contains: escapeLike(f.q), mode: 'insensitive' as const } }] } : {}),
     };
     const terms = parseSort(f.sort, ['title', 'code', 'createdAt'], [{ field: 'title', dir: 'asc' }]);
     const orderBy = terms.map((t) => ({ [t.field]: t.dir }));

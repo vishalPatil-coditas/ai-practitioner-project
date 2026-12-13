@@ -28,6 +28,7 @@ export * from './security/roles.guard';
 export * from './security/throttle';
 export * from './templates/template-placeholders';
 export * from './templates/template.schema';
+export * from './text/like';
 export * from './text/mask-contact';
 export * from './time/clock';
 export * from './time/ist';

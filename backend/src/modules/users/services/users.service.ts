@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma, Role, User } from '@prisma/client';
-import { AppError, Clock, EventBus, RequestContext, parseSort, versionConflict } from '../../../common';
+import { AppError, Clock, EventBus, RequestContext, escapeLike, parseSort, versionConflict } from '../../../common';
 import { classifyPrismaError, PrismaService, type TxClient, Prisma as P } from '../../../database';
 import { AuditDiff, AuditService } from '../../audit';
 import { AppConfigToken } from '../users.tokens';
@@ -41,7 +41,7 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       ...(f.role ? { role: f.role } : {}),
       ...(f.active !== undefined ? { active: f.active } : {}),
-      ...(f.q ? { OR: [{ username: { contains: f.q, mode: 'insensitive' } }, { displayName: { contains: f.q, mode: 'insensitive' } }] } : {}),
+      ...(f.q ? { OR: [{ username: { contains: escapeLike(f.q), mode: 'insensitive' } }, { displayName: { contains: escapeLike(f.q), mode: 'insensitive' } }] } : {}),
     };
     const terms = parseSort(f.sort, SORTABLE, [{ field: 'username', dir: 'asc' }]);
     const orderBy = terms.map((t) => (t.field === 'lastLoginAt' ? { lastLoginAt: { sort: t.dir, nulls: 'last' as const } } : { [t.field]: t.dir }));
