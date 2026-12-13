@@ -1,0 +1,499 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────── enums (see §4 for semantics) ─────────
+enum Role {
+  admin
+  ta
+  security
+}
+
+enum VisitStatus {
+  scheduled
+  arrived_waiting
+  inside
+  stepped_out
+  exited
+  no_show
+  cancelled
+  rescheduled
+}
+
+enum VisitSource {
+  manual
+  import
+  unscheduled
+}
+
+enum InviteStatus {
+  not_applicable
+  pending
+  sent
+  delivered
+  failed
+  bounced
+  complaint
+}
+
+enum VisitEventType {
+  created
+  updated
+  invite_sent
+  invite_failed
+  late_flagged
+  ready_marked
+  ready_cleared
+  arrived
+  admitted
+  stepped_out
+  exited
+  left_before_admit
+  no_show_confirmed
+  no_show_undone
+  cancelled
+  rescheduled
+  pulled_forward
+  contact_noted
+  unscheduled_linked
+  eod_closed
+  corrected
+}
+
+enum ActorKind {
+  user
+  system
+}
+
+enum PassState {
+  free
+  in_use
+  blocked
+}
+
+enum PassBlockedReason {
+  not_returned
+  lost
+}
+
+enum PassOutcome {
+  returned
+  not_returned
+  lost
+}
+
+// R2: recorded at exit / step-out / close-open
+enum AlertType {
+  visit_arrived
+  visit_late
+  unscheduled_arrival
+  passes_full
+  pass_not_returned
+  eod_open_items
+}
+
+enum AlertSeverity {
+  info
+  warning
+  critical
+}
+
+enum ContactOutcome {
+  running_late
+  not_reachable
+  withdrawn
+  agreed_earlier_slot
+  declined_earlier_slot
+  other
+}
+
+enum UnscheduledStatus {
+  pending_ta
+  added
+  linked
+  turned_away
+}
+
+enum EmailKind {
+  invite
+  updated_invite
+  reschedule
+  cancellation
+}
+
+enum EmailStatus {
+  queued
+  sending
+  sent
+  delivered
+  bounced
+  complaint
+  failed
+}
+
+enum ImportBatchStatus {
+  previewed
+  committed
+  discarded
+  expired
+}
+
+// ───────── identity ─────────
+model User {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username             String    @unique // lowercase, 3–32 chars [a-z0-9._-]
+  displayName          String    @db.VarChar(100)
+  role                 Role
+  credentialHash       String // argon2id(pepper + password|PIN); PIN = exactly 6 digits for security
+  mustChangeCredential Boolean   @default(false) // true after admin reset / first login (ta, admin); ALWAYS false for security (R12)
+  active               Boolean   @default(true)
+  failedAttempts       Int       @default(0) // counter updates never bump `version` (R12)
+  lockedUntil          DateTime? @db.Timestamptz(3)
+  lastLoginAt          DateTime? @db.Timestamptz(3)
+  deactivatedAt        DateTime? @db.Timestamptz(3)
+  createdById          String?   @db.Uuid
+  version              Int       @default(1)
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  sessions             Session[]
+
+  @@index([role, active])
+}
+
+model Session {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash      String    @unique // sha256(random 256-bit cookie value); raw token never stored
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id])
+  deviceId       String?   @db.VarChar(64) // client-generated id from X-Device-Id, format ^[A-Za-z0-9-]{8,64}$ (a UUID fits; PD R8)
+  userAgent      String?   @db.VarChar(300)
+  ip             String?   @db.VarChar(45)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt      DateTime  @db.Timestamptz(3) // absolute: 8h (ta/admin), 12h (security)
+  lastActivityAt DateTime  @default(now()) @db.Timestamptz(3)
+  lockedAt       DateTime? @db.Timestamptz(3) // gate auto-lock / manual lock; null = unlocked; only ever set on Security sessions (REALTIME-Q11)
+  revokedAt      DateTime? @db.Timestamptz(3)
+  revokedReason  String?   @db.VarChar(40) // logout | expired | deactivated | superseded | admin_reset | role_changed (AUTH-Q14/USERS-Q10); a credential change by the user revokes all OTHER sessions with reason `credential_changed` (AUTH-Q2)
+
+  @@index([userId, revokedAt])
+  @@index([deviceId, revokedAt])
+  @@index([expiresAt])
+}
+
+// ───────── scheduling ─────────
+model JobRequirement {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String    @unique @db.VarChar(40) // "internal ID"; stored upper-cased, format ^[A-Z0-9._-]{2,40}$; immutable after create (R7; a PATCH containing `code` → 422, SCHED-Q1)
+  title         String    @db.VarChar(150)
+  hiringManager String?   @db.VarChar(150) // free text
+  panelText     String?   @db.VarChar(200) // default panel text, free text
+  active        Boolean   @default(true)
+  archivedAt    DateTime? @db.Timestamptz(3)
+  createdById   String?   @db.Uuid
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  visits        Visit[]
+}
+
+model Candidate {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String    @db.VarChar(120)
+  email        String?   @unique @db.VarChar(254) // lowercase; null only for unscheduled-origin or anonymised; candidates are matched by e-mail ONLY (R7)
+  phone        String?   @db.VarChar(20) // normalised E.164 (+91…); indexed trigram
+  anonymisedAt DateTime? @db.Timestamptz(3) // D16/O17: name="Anonymised", email/phone=null; an anonymised row is never re-identified: a later visit with the same e-mail/phone creates a NEW candidate (ADMIN-Q14)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  visits       Visit[]
+
+  @@index([phone])
+}
+
+model Visit {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId   String         @db.Uuid
+  candidate     Candidate      @relation(fields: [candidateId], references: [id])
+  requirementId String         @db.Uuid
+  requirement   JobRequirement @relation(fields: [requirementId], references: [id])
+  visitDate     DateTime       @db.Date // IST date
+  slotStart     DateTime       @db.Timestamptz(3)
+  slotEnd       DateTime?      @db.Timestamptz(3)
+  status        VisitStatus    @default(scheduled)
+  source        VisitSource    @default(manual)
+  panelText     String?        @db.VarChar(200) // interviewer / panel, free text (anonymised)
+  notes         String?        @db.VarChar(1000) // free text (anonymised)
+
+  // flags
+  late            Boolean   @default(false) // F-T2; stays true after arrival
+  lateAt          DateTime? @db.Timestamptz(3)
+  ready           Boolean   @default(false) // F-T1 "Ready to admit"
+  readyAt         DateTime? @db.Timestamptz(3) // last time ready was set; queue order key
+  readyById       String?   @db.Uuid
+  backEntered     Boolean   @default(false) // N5: any event of this visit was back-entered
+  leftBeforeAdmit Boolean   @default(false) // E12 / D24 sub-count of "Left"
+
+  // QR (W2): random 256-bit, base64url, opaque, no PII; valid only on visitDate and while not invalidated
+  qrToken         String?   @unique @db.VarChar(64) // null after anonymisation (a scan then returns QR_UNKNOWN, GATE-Q3)
+  phoneE164       String?   @db.VarChar(16) // SCHED-Q6: denormalised copy of Candidate.phone (normalised E.164), kept in sync by scheduling on create, candidate phone edit (all of the candidate's visits) and anonymisation (→ null); exists only to back `uq_visit_date_phone` (§3.3)
+  qrInvalidatedAt DateTime? @db.Timestamptz(3) // set on cancel/reschedule/anonymise
+
+  // invite (F-I3)
+  inviteStatus    InviteStatus @default(pending) // `not_applicable` for source=unscheduled
+  inviteUpdatedAt DateTime?    @db.Timestamptz(3)
+
+  // timings (denormalised from VisitEvent for fast dashboard; events are the truth)
+  firstArrivedAt  DateTime?    @db.Timestamptz(3)
+  arrivedAt       DateTime?    @db.Timestamptz(3) // latest arrival (re-entry resets)
+  firstAdmittedAt DateTime?    @db.Timestamptz(3)
+  admittedAt      DateTime?    @db.Timestamptz(3) // latest admit
+  steppedOutAt    DateTime?    @db.Timestamptz(3)
+  exitedAt        DateTime?    @db.Timestamptz(3)
+  totalWaitSec    Int          @default(0) // closed waiting intervals (arrived→admit | →left)
+  totalInsideSec  Int          @default(0) // closed inside intervals (admit→exit|step-out)
+  passNumber      Int? // LAST assigned pass (history); current holder = Pass.currentVisitId
+  passOutcome     PassOutcome? // result of last exit/step-out/close-open (R2); null until first release
+  noShowAt        DateTime?    @db.Timestamptz(3)
+  cancelledAt     DateTime?    @db.Timestamptz(3)
+  cancelReason    String?      @db.VarChar(300)
+
+  rescheduledFromId String?   @unique @db.Uuid // new visit → old visit
+  rescheduledFrom   Visit?    @relation("Reschedule", fields: [rescheduledFromId], references: [id])
+  rescheduledTo     Visit?    @relation("Reschedule") // reverse (derived)
+  importBatchId     String?   @db.Uuid
+  createdById       String?   @db.Uuid
+  anonymisedAt      DateTime? @db.Timestamptz(3)
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  events            VisitEvent[]
+  contactNotes      ContactNote[]
+  emails            EmailMessage[]
+  alerts            Alert[]
+  unscheduledOrigin UnscheduledArrival? @relation("UnscheduledResolvedVisit")
+  heldPass          Pass?               @relation("PassHolder")
+
+  @@index([visitDate, status])
+  @@index([visitDate, slotStart])
+  @@index([requirementId, visitDate])
+  @@index([candidateId, visitDate])
+  @@index([status, visitDate])
+  @@index([importBatchId])
+}
+
+model VisitEvent {
+  id          BigInt         @id @default(autoincrement())
+  visitId     String         @db.Uuid
+  visit       Visit          @relation(fields: [visitId], references: [id])
+  type        VisitEventType
+  fromStatus  VisitStatus?
+  toStatus    VisitStatus?
+  occurredAt  DateTime       @db.Timestamptz(3) // business time (may be back-entered)
+  recordedAt  DateTime       @default(now()) @db.Timestamptz(3)
+  backEntered Boolean        @default(false)
+  actorKind   ActorKind
+  actorId     String?        @db.Uuid // null when actorKind=system
+  actorRole   Role?
+  deviceId    String?        @db.VarChar(64)
+  ip          String?        @db.VarChar(45)
+  reason      String?        @db.VarChar(500) // mandatory for no_show_undone, corrected, eod_closed
+  data        Json? // {before,after,changedFields,passNumber,passOutcome,reEntry,…} — NO PII (S3)
+
+  @@index([visitId, id])
+  @@index([type, occurredAt])
+  @@index([occurredAt])
+  @@index([recordedAt]) // R6: audit_feed ordering / keyset
+}
+
+model ImportBatch {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdById String            @db.Uuid
+  filename    String            @db.VarChar(200)
+  status      ImportBatchStatus @default(previewed)
+  totalRows   Int
+  validRows   Int
+  errorRows   Int
+  rows        Json? // preview rows {rowNumber,status valid|invalid|duplicate,errors[{field,code,message}],data} (PII); nulled on commit/discard/expiry
+  // errorRows = invalid + duplicate rows (R7)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime          @db.Timestamptz(3) // +24h
+  committedAt DateTime?         @db.Timestamptz(3)
+}
+
+// ───────── gate ─────────
+model Pass {
+  number         Int                @id // physical card number
+  active         Boolean            @default(true) // false = removed from pool (kept for history)
+  state          PassState          @default(free)
+  blockedReason  PassBlockedReason?
+  blockedNote    String?            @db.VarChar(300)
+  blockedById    String?            @db.Uuid
+  currentVisitId String?            @unique @db.Uuid // holder when in_use
+  currentVisit   Visit?             @relation("PassHolder", fields: [currentVisitId], references: [id])
+  assignedAt     DateTime?          @db.Timestamptz(3)
+  stateChangedAt DateTime           @default(now()) @db.Timestamptz(3) // S14
+  version        Int                @default(1)
+
+  @@index([state, active])
+}
+
+model UnscheduledArrival {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visitDate        DateTime          @db.Date
+  name             String?           @db.VarChar(120) // null after anonymisation
+  phone            String?           @db.VarChar(20)
+  note             String?           @db.VarChar(300)
+  status           UnscheduledStatus @default(pending_ta)
+  suspectedVisitId String?           @db.Uuid // visit the guard picked from auto-suggest (informational)
+  recordedById     String            @db.Uuid
+  recordedAt       DateTime          @default(now()) @db.Timestamptz(3)
+  deviceId         String?           @db.VarChar(64)
+  resolvedById     String?           @db.Uuid
+  resolvedAt       DateTime?         @db.Timestamptz(3)
+  resolvedVisitId  String?           @unique @db.Uuid // set for added | linked
+  resolvedVisit    Visit?            @relation("UnscheduledResolvedVisit", fields: [resolvedVisitId], references: [id])
+  resolutionReason String?           @db.VarChar(300)
+  anonymisedAt     DateTime?         @db.Timestamptz(3)
+  version          Int               @default(1)
+
+  @@index([visitDate, status])
+}
+
+// ───────── coordination ─────────
+model Alert {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type                 AlertType
+  severity             AlertSeverity
+  requiresAck          Boolean       @default(true) // false only for visit_arrived (S9)
+  visitId              String?       @db.Uuid
+  visit                Visit?        @relation(fields: [visitId], references: [id])
+  unscheduledArrivalId String?       @db.Uuid
+  passNumber           Int?
+  dedupeKey            String        @unique @db.VarChar(120) // exactly one alert per episode (INSERT … ON CONFLICT DO NOTHING)
+  payload              Json? // ids and non-PII values only (L8); candidateName/name/phoneLast4 are read-time projections in AlertDTO
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  resolvedAt           DateTime?     @db.Timestamptz(3) // underlying condition cleared by system (still needs ack if requiresAck)
+  resolvedReason       String?       @db.VarChar(40)
+  acknowledgedAt       DateTime?     @db.Timestamptz(3) // D27 shared ack state
+  acknowledgedById     String?       @db.Uuid
+  acknowledgedDeviceId String?       @db.VarChar(64)
+  version              Int           @default(1)
+
+  @@index([acknowledgedAt, requiresAck, createdAt])
+  @@index([visitId])
+  @@index([type, createdAt])
+}
+
+model ContactNote {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visitId    String         @db.Uuid
+  visit      Visit          @relation(fields: [visitId], references: [id])
+  authorId   String         @db.Uuid
+  outcome    ContactOutcome
+  etaMinutes Int? // for running_late
+  note       String?        @db.VarChar(500) // free text (anonymised)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([visitId, createdAt])
+}
+
+// ───────── invites / delivery log ─────────
+model EmailMessage {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visitId           String      @db.Uuid
+  visit             Visit       @relation(fields: [visitId], references: [id])
+  kind              EmailKind
+  toEmail           String?     @db.VarChar(254) // nulled on anonymisation
+  subject           String?     @db.VarChar(300)
+  status            EmailStatus @default(queued)
+  provider          String      @db.VarChar(20) // ses | smtp
+  providerMessageId String?     @db.VarChar(120)
+  attempts          Int         @default(0)
+  lastError         String?     @db.VarChar(500)
+  bounceType        String?     @db.VarChar(40) // Permanent | Transient | Complaint
+  queuedAt          DateTime    @default(now()) @db.Timestamptz(3)
+  sentAt            DateTime?   @db.Timestamptz(3)
+  deliveredAt       DateTime?   @db.Timestamptz(3)
+  failedAt          DateTime?   @db.Timestamptz(3)
+  createdById       String?     @db.Uuid // null = system
+
+  @@index([visitId, queuedAt])
+  @@index([status, queuedAt])
+  @@index([providerMessageId])
+}
+
+// ───────── admin / cross-cutting ─────────
+model Settings {
+  id                     Int      @id @default(1)
+  passNumbers            Int[] // valid pass numbers; N = cardinality (D34: 1..15); each 1–9999, ≤ 200 entries, no duplicates (R14)
+  graceMinutes           Int      @default(15)
+  retentionMonths        Int      @default(6) // 1–120 (R14)
+  officeDays             Int[]    @default([1, 2, 3, 4, 5, 6]) // ISO weekday, 1=Mon (D34: Mon–Sat)
+  officeOpenTime         String   @default("09:00") // HH:mm IST
+  officeCloseTime        String   @default("19:00") // officeOpenTime < officeCloseTime ≤ endOfDayTime (R14)
+  endOfDayTime           String   @default("19:30")
+  passesFullAlertMinutes Int      @default(15) // integer 1–240 in UI and API (ADMIN-Q2/COORD-Q12); clock = max(stateChangedAt) over ANY pass change
+  // idleLockMinutes is NOT a Setting: environment-only (GATE_IDLE_LOCK_MINUTES, 10 min, D28; ADMIN-Q11)
+  officeName             String   @db.VarChar(150)
+  officeAddress          String   @db.VarChar(500)
+  reportingInstructions  String   @db.VarChar(2000) // optional in the PUT body (0–2000, ADMIN-Q3)
+  privacyNotice          String   @db.VarChar(2000) // D26 editable block; REQUIRED, 1–2000, trimmed (ADMIN-Q3)
+  inviteSubject          String   @db.VarChar(200)
+  inviteBody             String   @db.VarChar(5000) // placeholders (one set for all templates, L5): {{candidateName}} {{date}} {{time}} {{officeName}} {{officeAddress}} {{requirementTitle}} {{reportingInstructions}} {{qrImage}} {{privacyNotice}}; {{privacyNotice}} is MANDATORY in the invite body (server 422 if missing, R8/L5). Reschedule/updated invites reuse this template with a prefix line.
+  cancellationSubject    String   @db.VarChar(200)
+  cancellationBody       String   @db.VarChar(5000) // same placeholder set as above (L5), any of them except {{qrImage}}
+  updatedById            String?  @db.Uuid
+  version                Int      @default(1)
+  updatedAt              DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model AuditLog {
+  id         BigInt    @id @default(autoincrement())
+  at         DateTime  @default(now()) @db.Timestamptz(3)
+  actorKind  ActorKind
+  actorId    String?   @db.Uuid
+  actorRole  Role?
+  deviceId   String?   @db.VarChar(64)
+  ip         String?   @db.VarChar(45)
+  requestId  String?   @db.VarChar(40)
+  action     String    @db.VarChar(60) // taxonomy in §10.6
+  entityType String    @db.VarChar(40) // user|session|settings|pass|alert|requirement|candidate|import|unscheduled|export|system
+  entityId   String?   @db.VarChar(64)
+  before     Json? // no PII (S3)
+  after      Json?
+  reason     String?   @db.VarChar(500) // free text: the server masks e-mail- and phone-like values before writing (AUDIT-Q13)
+  meta       Json? // allow-listed, non-personal keys only (AUDIT-Q1, §10.6); exposed to Admin in the feed
+
+  @@index([entityType, entityId, at])
+  @@index([actorId, at])
+  @@index([action, at])
+  @@index([at])
+}
+
+model IdempotencyRecord {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @db.Uuid
+  key            String    @db.VarChar(64)
+  method         String    @db.VarChar(8)
+  path           String    @db.VarChar(200)
+  requestHash    String    @db.VarChar(64)
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  completedAt    DateTime? @db.Timestamptz(3)
+
+  @@unique([userId, key])
+  @@index([createdAt])
+}
+
+model JobExecution {
+  key         String   @id @db.VarChar(80) // e.g. eod:2026-12-12
+  jobName     String   @db.VarChar(40)
+  completedAt DateTime @default(now()) @db.Timestamptz(3)
+}

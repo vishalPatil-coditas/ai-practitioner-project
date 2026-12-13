@@ -1,0 +1,73 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  TZ: Asia/Kolkata
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: ivm, POSTGRES_PASSWORD: ivm, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ivm" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ivm:ivm@localhost:5432/ivm?schema=public
+      TEST_DATABASE_ADMIN_URL: postgresql://ivm:ivm@localhost:5432/postgres
+      SHADOW_DATABASE_URL: postgresql://ivm:ivm@localhost:5432/shadow
+      CREDENTIAL_PEPPER: ci-pepper-not-secret
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - name: Lint (eslint + layering + migration rules)
+        run: npm run lint && npm run lint:deps && npm run lint:migrations
+      - name: Schema valid and formatted (C1)
+        run: npx prisma validate && npx prisma format && git diff --exit-code -- src/database/schema.prisma
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - name: Unit
+        run: npm run test:unit
+      - name: Migrations apply cleanly and drift check (C2, C3)
+        run: |
+          psql "postgresql://ivm:ivm@localhost:5432/postgres" -c 'create database ivm' -c 'create database shadow'
+          npm run db:migrate:deploy
+          npm run db:check-drift
+      - name: Applied migrations are immutable (C4)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin ${{ github.base_ref }}
+          changed=$(git diff --name-status origin/${{ github.base_ref }}...HEAD -- src/database/migrations | grep -E '^(M|D|R)' || true)
+          if [ -n "$changed" ]; then echo "Existing migrations modified:"; echo "$changed"; exit 1; fi
+      - name: Seed after migrate, twice (C10)
+        env: { SEED_ADMIN_USERNAME: ci.admin, SEED_ADMIN_PASSWORD: CiPassword!234 }
+        run: npm run db:seed && npm run db:seed
+      - name: Integration (catalogue, constraints, view, seeds)
+        run: npm run test:int
+      # E2E, contract snapshot and the coverage gate activate as B4/B20 land.
+      - name: E2E
+        run: npm run test:e2e
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit / component
+        run: npm run test
+      - run: npm run build

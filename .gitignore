@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+*.log
+.superpowers/
+.DS_Store
+playwright-report/
+test-results/
+frontend/test-results/
+.local/

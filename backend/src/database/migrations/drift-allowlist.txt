@@ -1,0 +1,9 @@
+# Objects created by hand-written migrations that Prisma cannot model; filtered from the C3 drift diff.
+INDEX idx_candidate_phone_trgm
+INDEX idx_candidate_name_trgm
+INDEX uq_visit_candidate_date
+INDEX uq_visit_date_phone
+INDEX idx_visit_ready_queue
+INDEX idx_visit_late_scan
+INDEX idx_visit_invite_problem
+INDEX idx_alert_open

@@ -1,0 +1,7 @@
+{
+  "headerMarker": "-- HAND-WRITTEN:",
+  "destructiveMarker": "-- DESTRUCTIVE-OK:",
+  "destructivePatterns": ["DROP\\s+TABLE", "DROP\\s+COLUMN", "DROP\\s+TYPE", "DROP\\s+INDEX", "TRUNCATE", "ALTER\\s+COLUMN\\s+\\S+\\s+(SET\\s+DATA\\s+)?TYPE"],
+  "handWrittenPatterns": ["CREATE\\s+EXTENSION", "CREATE\\s+(UNIQUE\\s+)?INDEX\\s+\"?(idx|uq)_", "ADD\\s+CONSTRAINT\\s+\"?chk_", "CREATE\\s+(OR\\s+REPLACE\\s+)?VIEW", "CREATE\\s+(OR\\s+REPLACE\\s+)?FUNCTION", "CREATE\\s+TRIGGER"],
+  "concurrentlyMustBeAlone": true
+}
