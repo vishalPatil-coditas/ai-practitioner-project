@@ -33,3 +33,20 @@ export async function candidateFactory(o: Partial<Prisma.CandidateUncheckedCreat
 export async function settingsFactory(patch: Partial<Prisma.SettingsUncheckedUpdateInput>) {
   return getDb().settings.update({ where: { id: 1 }, data: { ...patch, version: { increment: 1 } } });
 }
+
+/** A valid `scheduled` visit (constraint-safe). Distinct phones per date keep uq_visit_date_phone happy. */
+export async function visitFactory(o: Partial<Prisma.VisitUncheckedCreateInput> = {}) {
+  const candidate = o.candidateId ? await getDb().candidate.findUniqueOrThrow({ where: { id: o.candidateId } }) : await candidateFactory();
+  const requirementId = o.requirementId ?? (await requirementFactory()).id;
+  return getDb().visit.create({
+    data: {
+      candidateId: candidate.id,
+      requirementId,
+      visitDate: new Date('2026-12-12T00:00:00Z'),
+      slotStart: new Date('2026-12-12T05:30:00Z'),
+      phoneE164: candidate.phone,
+      qrToken: randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 11),
+      ...o,
+    },
+  });
+}
