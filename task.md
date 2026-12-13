@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13
-**Next up:** finish F11 (Flow B e2e, Lighthouse), frontend polish, then the open items in `RELEASE_CHECKLIST.md`
+**Next up:** Lighthouse run and the gate-side Flow B check; everything else is in `RELEASE_CHECKLIST.md` and `OPEN_QUESTIONS.md` (needs people or infrastructure)
 
 ---
 
@@ -192,3 +192,4 @@ Append one row per session. Newest at the bottom.
 | 2026-12-13 | Frontend rewired from fake demo store to real API (apiClient, live cache, session, all pages incl. reports/admin/change-credential); typecheck/lint/14 vitest/build pass; smoke-checked in Chrome | F1–F10 (basic) | — | F11, H1 |
 | 2026-12-13 | F11 mostly done: PWA manifest + service worker, Playwright e2e (gate flow, lock, unknown QR, offline banner, axe on all routes, PWA static checks), a11y fixes, undo-no-show Sheet; H1 started: RELEASE_CHECKLIST.md written with verified/open items | F11 (partial), H1 (partial) | F11, H1 | Flow B e2e, Lighthouse, QR camera scanner, ops items |
 | 2026-12-13 | Added the missing pull-forward UI (suggestions sheet with slot-time picker; found that moving into a past no-show slot is rejected, so the time defaults to now rounded up) and Flow B e2e (late → ack → no-show → pull-forward); e2e seed retries on 429 and widens dev office hours for late-day runs. Ruling: MSW handler-coverage tests (A1/A2) replaced by real-backend Playwright flows for now — cost: no offline unit-level API mocks | F11 (Flow B) | F11 (Lighthouse, camera scanner, gate-side check of Flow B) | Camera QR scanner, Lighthouse, H1 open items |
+| 2026-12-13 | Camera QR scanner (BarcodeDetector, typed fallback, fake-camera e2e); OPEN_QUESTIONS.md with the build's assumption per spec question and the people who must confirm | F11 scanner | — | People/infrastructure items |

@@ -6,6 +6,7 @@ import { useAdmit, useArrive, useExit, useGateSnapshot, useLeftBeforeAdmit, useR
 import { useLive, useLiveStatus } from '@/hooks/useLive';
 import { useNow } from '@/hooks/useNow';
 import { useOnline } from '@/hooks/useOnline';
+import { cameraScanSupported, useQrCamera } from '@/hooks/useQrCamera';
 import { useLogout, useSession } from '@/hooks/useSession';
 import { ApiError, get, messageOf, post } from '@/services/apiClient';
 import { setLocked } from '@/services/live';
@@ -264,9 +265,13 @@ export default function GatePage() {
 
 function ScanSheet({ onClose, onScan }: { onClose: () => void; onScan: (token: string) => void }) {
   const [token, setToken] = useState('');
+  const canCamera = cameraScanSupported();
+  const { video, error } = useQrCamera(canCamera, (v) => onScan(v.trim()));
   return (
-    <Sheet bottom title="Scan QR" sub="Point a hardware scanner at the QR, or paste the code" onClose={onClose}
+    <Sheet bottom title="Scan QR" sub={canCamera ? 'Hold the QR in front of the camera, use a hardware scanner, or paste the code' : 'Point a hardware scanner at the QR, or paste the code'} onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button><button className="btn btn-primary" data-primary disabled={token.trim().length < 8} onClick={() => onScan(token.trim())}>Look up</button></>}>
+      {canCamera && !error && <video ref={video} muted playsInline aria-label="Camera view" style={{ width: '100%', maxHeight: 280, borderRadius: 12, background: '#000', marginBottom: 12 }} />}
+      {error && <div className="banner" role="alert" style={{ marginBottom: 12 }}><Icon name="info" />{error}</div>}
       <div className="field"><label htmlFor="qr">QR code text</label><input id="qr" className="input" autoFocus value={token} onChange={(e) => setToken(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && token.trim().length >= 8) onScan(token.trim()); }} placeholder="IVM1.…" /></div>
     </Sheet>
   );

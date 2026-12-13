@@ -51,7 +51,7 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 | Item | Status |
 |---|---|
 | Licensed logo and PWA icons | Open: placeholder icons (`frontend/public/icon-*.png`), theme colour `#12263F` approved |
-| QR scanner (camera / WASM) | Open: gate uses typed QR text; camera scanning not built |
+| QR scanner | Built with the browser BarcodeDetector API (no WASM); typed/hardware-scanner input is the fallback; only smoke-tested with a fake camera, not with a real QR on a tablet |
 | Spec questions O5, O7/O9/O10/O17/O26/O27 | Open: see `task.md` rulings |
 | Deferred backend items (QA tooling, past-day metrics cache, correction matrix T-A..T-E, coverage gates, queue lag health) | Deferred: see `task.md` |
 | CI (GitHub Actions) and docker-compose never executed | Open |
