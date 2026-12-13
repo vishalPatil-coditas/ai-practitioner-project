@@ -7,16 +7,28 @@ import { RolesGuard } from './common/security/roles.guard';
 import { ThrottleGuard } from './common/security/throttle';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
+import { AdminModule } from './modules/admin';
 import { AuditModule } from './modules/audit';
 import { AuthModule, SessionGuard } from './modules/auth';
+import { CoordinationModule } from './modules/coordination';
+import { GateModule } from './modules/gate';
+import { InvitesModule } from './modules/invites';
+import { JobsModule } from './modules/jobs';
+import { RealtimeModule } from './modules/realtime';
+import { ReportingModule } from './modules/reporting';
+import { SchedulingModule } from './modules/scheduling';
 import { UsersModule } from './modules/users';
 
 /**
  * Guard order (common spec §4.5): Throttle → Csrf → SessionGuard (auth) → Device → Roles.
- * Feature modules are registered here as tasks B5+ land.
+ * Every job handler is registered by its owner module; JobsModule verifies the cron table at boot.
  */
 @Module({
-  imports: [ConfigModule, DatabaseModule, CommonModule, AuditModule, UsersModule, AuthModule],
+  imports: [
+    ConfigModule, DatabaseModule, CommonModule, JobsModule,
+    AuditModule, UsersModule, AuthModule,
+    SchedulingModule, InvitesModule, GateModule, CoordinationModule, ReportingModule, AdminModule, RealtimeModule,
+  ],
   providers: [
     { provide: APP_GUARD, useExisting: ThrottleGuard },
     { provide: APP_GUARD, useExisting: CsrfGuard },

@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B20` (Backend end-to-end, contract snapshot, load smoke)
+**Next up:** `F1` (Frontend foundations)
 
 ---
 
@@ -89,7 +89,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 |---|---|---|---|---|---|---|---|
 | B17 | Reports: history, metrics, CSV export, end-of-day | B15, B16 | [x] | 2026-12-13 | 2026-12-13 | see git log | History (filters, literal q via escapeLike, sort allow-list NULLs last, paging), metrics (SQL aggregates, W/I samples, rates, peak concurrency by window sum), CSV exports (BOM/CRLF/injection guard/IST, audit row before streaming, shared 6/min bucket, 2 concurrent), EOD report with role scope, `eod-report` + `morning-carryover` jobs (markers, counted alerts); 9 int tests. Found: Prisma `contains` does not escape % and _ → added `escapeLike` and applied to users/requirements/visits/history. **Deferred:** past-day metrics LRU cache + admin invalidation (P-12/P-34), EXPLAIN/perf budgets (P-26/P-27, with H1). ReportingModule not in AppModule yet (B20) |
 | B18 | Admin (settings, audit viewer, corrections, unblock, anonymise, retention) | B11, B15 | [x] | 2026-12-13 | 2026-12-13 | see git log | Settings (public + admin GET/PUT: strict full body, bounds, template placeholders, If-Match order 428→422→412, no-op, pass sync under the pool lock, audit via AuditDiff, `settings.updated`), audit viewer, corrections (T15 via `transition(correct)` + pass release/allocate), unblock, on-request anonymisation (owners scrub their own rows), retention (calendar-month cut-off, skips live/pass-holding visits, keeps candidates with newer visits, one `retention.run` row, idempotent on job id) + `retention-purge` job + 202 run endpoint; 11 int tests. Rulings: T-A…T-E correction matrix items are not derivable from the specs; implemented the invariant-based subset (rescheduled refused, exitedAt/passNumber/passOutcome rules, no-op detection), the rest stays TBD. AdminModule not in AppModule yet (B20) |
-| B20 | Backend end-to-end, contract snapshot, load smoke | B17, B18, B19 | [ ] | | | | |
+| B20 | Backend end-to-end, contract snapshot, load smoke | B17, B18, B19 | [x] | 2026-12-13 | 2026-12-13 | see git log | All modules wired into AppModule (jobs verified against the cron table at boot, realtime mounted); booted `node dist/main.js` against Postgres: /health/ready up (database + pgboss), login, settings, snapshot OK. e2e: full-day scenario on the real AppModule (invite → scan → arrive → ready → admit → step-out → re-entry → exit → late-check → no-show → dashboard/metrics → EOD, audit actors, no PII in AuditLog) and route catalogue (default-deny, public list, committed snapshot `test/contract/routes.snapshot.json`, RBAC matrix over HTTP). Totals: 112 unit, 257 integration, 4 e2e. **Deferred:** k6 load smoke, OpenAPI contract snapshot, SNS/realtime e2e variants, coverage gates, Mailpit tag (H1) |
 
 ## Phase 6 — Frontend
 
