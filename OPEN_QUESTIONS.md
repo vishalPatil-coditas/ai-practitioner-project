@@ -27,3 +27,9 @@ Each row shows what the code does today, so a "no change needed" answer costs no
 2. IT: O9 (sender domain, SES), O26 (backups, monitoring), O10 (gate device and Wi-Fi).
 3. TA lead: O5 (two requirements in one day).
 4. Product owner: O27, and the licensed logo.
+
+## Decided by the product owner (2026-12-13)
+- **O5:** one visit per candidate per day.
+- **O7/O17:** anonymise personal data after retention and keep history (HR/Legal still to confirm 6 months).
+- **O18:** TA and Admin may export CSV; every export is audited.
+- **O10/O16:** paper log is the offline fallback; no offline storage or sync.

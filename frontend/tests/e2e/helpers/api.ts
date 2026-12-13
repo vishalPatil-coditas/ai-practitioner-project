@@ -49,7 +49,7 @@ export async function seed(): Promise<Seed> {
   };
 }
 
-export interface SeedB { ta: { username: string; secret: string }; late: string; later: string }
+export interface SeedB { ta: { username: string; secret: string }; guard: { username: string; pin: string }; late: string; later: string }
 
 /** A TA plus two visits today under their own requirement: one long past (will be Late) and one later in the day. */
 export async function seedFlowB(): Promise<SeedB> {
@@ -59,6 +59,7 @@ export async function seedFlowB(): Promise<SeedB> {
   const secret = `E2E long passphrase ${tag}`;
   const c = await login(ta.user.username, ta.initialCredential);
   await call('POST', '/auth/change-credential', c, { currentSecret: ta.initialCredential, newSecret: secret });
+  const sec = await call('POST', '/users', admin, { username: `e2e.gb${tag}`, displayName: `E2E Guard ${tag}`, role: 'security' });
   await widenOfficeHours(admin);
   const req = await call('POST', '/requirements', admin, { code: `E2E-${tag}`, title: `E2E Role ${tag}` });
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -67,7 +68,7 @@ export async function seedFlowB(): Promise<SeedB> {
     await call('POST', '/visits', admin, { candidate: { name, email: `${label.toLowerCase()}${tag}@example.test`, phone: `98${tag}${n}`.slice(0, 10) }, requirementId: req.id, visitDate: today, slotStart: `${today}T${hh}:00:00+05:30` });
     return name;
   };
-  return { ta: { username: ta.user.username, secret }, late: await mk('Lateone', '10', 1), later: await mk('Laterone', '23', 2) };
+  return { ta: { username: ta.user.username, secret }, guard: { username: sec.user.username, pin: sec.initialCredential }, late: await mk('Lateone', '10', 1), later: await mk('Laterone', '23', 2) };
 }
 
 /** Late-day runs need slots after the normal close; widen office hours on the dev DB (e2e environments are throwaway). */
