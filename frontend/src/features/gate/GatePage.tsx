@@ -101,7 +101,7 @@ export default function GatePage() {
     ready: visits.filter((v) => v.status === 'arrived_waiting' && v.ready).sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? '')),
     waiting: visits.filter((v) => v.status === 'arrived_waiting').sort((a, b) => (a.arrivedAt ?? '').localeCompare(b.arrivedAt ?? '')),
     inside: visits.filter((v) => v.status === 'inside').sort((a, b) => (a.admittedAt ?? '').localeCompare(b.admittedAt ?? '')),
-    next: visits.filter((v) => v.status === 'scheduled' && Date.parse(v.slotStart) <= now + 3_600_000).sort((a, b) => a.slotStart.localeCompare(b.slotStart)),
+    next: visits.filter((v) => v.status === 'scheduled' && Date.parse(v.slotStart) <= now + 3_600_000).sort((a, b) => Date.parse(a.slotStart) - Date.parse(b.slotStart)),
   }), [visits, now]);
 
   const searching = trimmed.length >= 2;
