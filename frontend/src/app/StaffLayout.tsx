@@ -1,40 +1,48 @@
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Icon, LiveIndicator } from '@/components/ui';
-import { signOut, useDemo, useDemoUser, resetDemo } from '@/demo/store';
+import { useLive, useLiveStatus } from '@/hooks/useLive';
+import { useLogout, useSession } from '@/hooks/useSession';
+import { get } from '@/services/apiClient';
+import { qk } from '@/services/queryKeys';
 
-const NAV = [
-  ['/dashboard', 'dashboard', 'Dashboard'],
-  ['/schedule', 'calendar', 'Schedule'],
-] as const;
+interface Summary { unacked: number; byType: Record<string, number> }
 
 export function StaffLayout() {
-  const user = useDemoUser();
-  const { alerts } = useDemo();
+  const { data: me } = useSession();
   const nav = useNavigate();
-  const open = alerts.filter((a) => a.requiresAck && !a.ackAt);
-  const critical = open.some((a) => a.severity === 'critical');
-  if (!user) return null;
+  const logout = useLogout();
+  useLive('staff');
+  const live = useLiveStatus();
+  const { data: summary } = useQuery({ queryKey: qk.alerts, queryFn: () => get<Summary>('/alerts/summary'), refetchInterval: 30_000 });
+  if (!me) return null;
+  const isAdmin = me.user.role === 'admin';
+  const unacked = summary?.unacked ?? 0;
+  const critical = (summary?.byType.passes_full ?? 0) > 0;
+  const nav_: readonly (readonly [string, string, string])[] = [
+    ['/dashboard', 'dashboard', 'Dashboard'], ['/schedule', 'calendar', 'Schedule'], ['/reports', 'file', 'Reports'], ...(isAdmin ? [['/admin', 'sliders', 'Admin'] as const] : []),
+  ];
+  const initials = me.user.displayName.split(' ').map((p) => p[0]).join('').slice(0, 2);
   return (
     <div className="app-shell">
-      <div className="demo-banner">Demo mode: data is fake and lives in your browser. Open the Gate in another tab to see changes appear. <button className="link-btn" onClick={resetDemo}>Reset demo data</button></div>
       <header className="appbar">
         <div className="brand"><span className="logo">IVM</span><span>Interview &amp; Visitor Mgmt</span></div>
         <nav className="nav" aria-label="Main">
-          {NAV.map(([to, icon, label]) => (
-            <NavLink key={to} to={to} aria-current={undefined} className={({ isActive }) => (isActive ? 'active' : '')} data-k={label.toLowerCase()}>
+          {nav_.map(([to, icon, label]) => (
+            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')} data-k={label.toLowerCase()}>
               <Icon name={icon} />{label}
             </NavLink>
           ))}
         </nav>
         <div className="right">
-          <LiveIndicator />
-          <button className={`bell${critical ? ' crit' : ''}`} aria-label={`Alerts, ${open.length} unacknowledged`} onClick={() => nav('/dashboard?panel=alerts')}>
+          <LiveIndicator state={live.state} />
+          <button className={`bell${critical ? ' crit' : ''}`} aria-label={`Alerts, ${unacked} unacknowledged`} onClick={() => nav('/dashboard?panel=alerts')}>
             <Icon name="bell" className="" />
-            {open.length > 0 && <span className="badge">{open.length}</span>}
+            {unacked > 0 && <span className="badge">{unacked}</span>}
           </button>
-          <button className="usermenu" onClick={() => { signOut(); nav('/login'); }} title="Sign out">
-            <span className="avatar">{user.name.split(' ').map((p) => p[0]).join('')}</span>
-            <span>{user.name} <small>{user.role === 'ta' ? 'TA' : 'Admin'}</small></span>
+          <button className="usermenu" onClick={() => logout.mutate(undefined, { onSettled: () => nav('/login') })} title="Sign out">
+            <span className="avatar">{initials}</span>
+            <span>{me.user.displayName} <small>{isAdmin ? 'Admin' : 'TA'}</small></span>
             <Icon name="log-out" />
           </button>
         </div>

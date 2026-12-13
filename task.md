@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13
-**Next up:** `F1` (Frontend foundations)
+**Next up:** `F11` (PWA, Playwright e2e, a11y, perf), then `H1`
 
 ---
 
@@ -189,3 +189,4 @@ Append one row per session. Newest at the bottom.
 | 2026-12-13 | Finished B3: HTTP layer (envelope, filter, ETag/If-Match, request-checks order, guards, route policy, throttle, idempotency, pagination, logging config, health, CommonModule), AppModule wired; app boots with health 200 | B3 | — | B4 |
 | 2026-12-13 | Built a clickable **demo preview** of the frontend (not the real F1–F5): design tokens + CSS lifted from layout.html, Login, Dashboard, Schedule, Gate (+lock, pass picker, exit outcome) on a browser-local fake store (`frontend/src/demo/`) that mirrors server rules and syncs across tabs. F1–F11 stay `[ ]`: no apiClient/MSW/socket, hooks, real components or tests per spec yet; the demo store is to be replaced by `services/` + MSW. Not visually checked by me (browser extension unavailable); lint, typecheck, 6 unit tests and build pass | — | — | B4 or F-tasks |
 | 2026-12-13 | **Backend complete (B1–B20, M1–M5 backend):** B4 harness, B5 audit, B6 users, B7 auth, B8 jobs, B9 scheduling core, B10 bulk import, B11 invites/email, B12 passes + atomic admit, B13 gate, B14 coordination, B15 alerts + unscheduled resolution, B16 dashboard read model, B17 reports/CSV/EOD + jobs, B18 admin (settings, corrections, privacy, retention), B19 realtime gateway, B20 wiring + e2e. 112 unit / 257 integration / 4 e2e tests green on a local PostgreSQL 17; the real app boots with /health/ready up. Rulings and deferrals are in each row above. | B4–B20 | — | F1 |
+| 2026-12-13 | Frontend rewired from fake demo store to real API (apiClient, live cache, session, all pages incl. reports/admin/change-credential); typecheck/lint/14 vitest/build pass; smoke-checked in Chrome | F1–F10 (basic) | — | F11, H1 |
