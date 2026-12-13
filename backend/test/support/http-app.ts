@@ -34,7 +34,7 @@ export const TEST_ENV = {
   APP_BASE_URL: 'http://localhost:5173',
 };
 
-export async function createHttpApp(controllers: Type[], opts: { clock?: Clock } = {}) {
+export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; imports?: Type[] } = {}) {
   const config = loadConfig({ ...TEST_ENV, DATABASE_URL: process.env.DATABASE_URL });
   const clock = opts.clock ?? new MutableClock();
 
@@ -43,7 +43,7 @@ export async function createHttpApp(controllers: Type[], opts: { clock?: Clock }
   class TestConfigModule {}
 
   @Module({
-    imports: [TestConfigModule, DatabaseModule, CommonModule],
+    imports: [TestConfigModule, DatabaseModule, CommonModule, ...(opts.imports ?? [])],
     controllers,
     providers: [
       TestSessionGuard,

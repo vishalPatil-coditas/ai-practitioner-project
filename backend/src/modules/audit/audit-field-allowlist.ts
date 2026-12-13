@@ -43,4 +43,5 @@ export const AUDIT_META_KEYS: Record<string, readonly string[]> = {
   'auth.locked_out': ['attempts'],
   'alert.acknowledged': ['bulk'],
   'invite.resent': ['messageId'],
+  'user.credential_reset': ['mustChangeCredential'],
 };
