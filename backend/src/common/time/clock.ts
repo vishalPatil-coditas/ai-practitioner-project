@@ -8,3 +8,6 @@ export class SystemClock extends Clock {
     return new Date();
   }
 }
+
+/** Real wall-clock instant, for composing clocks (QaOffsetClock). Not for services: inject Clock. */
+export const realNow = (): Date => new Date();

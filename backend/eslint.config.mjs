@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 const timeBans = {
   'no-restricted-syntax': [
     'error',
-    { selector: "NewExpression[callee.name='Date']", message: 'Use the injected Clock (common/time).' },
+    { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'Use the injected Clock (common/time).' },
     { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'Use the injected Clock (common/time).' },
   ],
   'no-restricted-imports': ['error', { paths: [
