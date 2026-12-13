@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- socket payloads are asserted structurally */
-/* eslint-disable @typescript-eslint/no-explicit-any -- socket payloads are asserted structurally */
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
