@@ -7,7 +7,7 @@ import { truncateApplicationTables } from './dev/reset';
 import { seedEnvSchema } from './seed-env.schema';
 
 // Credential hashing mirrors the Global Constraints (argon2id m=19456 KiB, t=2, p=1 + pepper).
-// TODO(B7): replace with auth's shared hashing utility once it exists.
+// Compatible with auth's CredentialHasher (argon2id over pepper + credential); verified by logging in with a seeded admin (B7).
 async function hashCredential(plain: string): Promise<string> {
   const pepper = process.env.CREDENTIAL_PEPPER ?? '';
   return hash(pepper + plain, { type: 2, memoryCost: 19456, timeCost: 2, parallelism: 1 });

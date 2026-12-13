@@ -210,6 +210,11 @@ export class UsersService {
     await tx.$executeRaw(P.sql`UPDATE "User" SET "failedAttempts" = 0, "lockedUntil" = NULL, "lastLoginAt" = ${at}, "updatedAt" = ${at} WHERE "id" = ${id}::uuid`);
   }
 
+  /** Successful PIN re-entry (unlock): clears counters without touching lastLoginAt or version. */
+  async resetFailures(tx: TxClient, id: string, at: Date): Promise<void> {
+    await tx.$executeRaw(P.sql`UPDATE "User" SET "failedAttempts" = 0, "lockedUntil" = NULL, "updatedAt" = ${at} WHERE "id" = ${id}::uuid`);
+  }
+
   /** Auth's change-credential; bumps version (a real change). */
   async setCredential(tx: TxClient, id: string, newCredential: string, opts: { mustChange: boolean }): Promise<void> {
     const u = await tx.user.findUniqueOrThrow({ where: { id }, select: { role: true } });

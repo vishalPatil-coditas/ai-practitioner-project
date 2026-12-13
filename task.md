@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B7` (Auth)
+**Next up:** `B8` (Jobs)
 
 ---
 
@@ -52,7 +52,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | B4 | Test harness (Testcontainers, FakeClock, fake email, factories) | B1, B2, B3 | [x] | 2026-12-13 | 2026-12-13 | see git log | Ruling: no Testcontainers (no Docker); one DB per Jest run from `TEST_DATABASE_ADMIN_URL`, `maxWorkers:1`. Built: FakeClock, resetDb/getDb/waitFor, FakeEmailProvider, assert-db, http helpers, qrTokenOf, basic factories. **Deferred to the module that needs them:** createTestApp (full AppModule), runJob (B8), connectLive (B19), sns-signing (B15), route-matrix/mutation-cases (grow per module), visitInState (B9), coverage gates (H1) |
 | B5 | Audit module | B3, B4 | [x] | 2026-12-13 | 2026-12-13 | see git log | `record` (same-tx, actor from context, allow-lists, masking, caps), `AuditDiff`, `AuditQueryService` over `audit_feed` (keyset, IST day filters, INVALID_CURSOR), `sanitizeExportFilters`; 18 int tests + sole-writer unit test. Ruling: whole-value ISO dates/UUIDs are exempt from phone masking (a date has 8 digits). Anonymised staff "Former user" label deferred to B6 (User has no anonymised flag) |
 | B6 | Users module | B5 | [x] | 2026-12-13 | 2026-12-13 | see git log | All 8 routes, last-admin row locks, SELF_ACTION, no-op saves, list sort/NULLs-last, auth-facing atomic counters, ensureSeedAdmin, argon2 hasher; 17 int + 4 unit tests. Seed CLI still uses its own hash until B7/B20 wires `ensureSeedAdmin` (deferred). PD3 session-revoke half lands with B7 listeners
-| B7 | Auth module (sessions, lockout, idle lock, `SessionGuard`) | B5, B6 | [ ] | | | | |
+| B7 | Auth module (sessions, lockout, idle lock, `SessionGuard`) | B5, B6 | [x] | 2026-12-13 | 2026-12-13 | see git log | Login/lockout/unknown-user mirror, sessions (sha256, supersede, idle lock, sweep), `SessionGuard` wired in AppModule, device binding + `auth.device_mismatch`, change-credential, revocation listeners, 7-day session purge task; 16 int tests; verified end-to-end on the booted app with a CLI-seeded admin. Rulings: `login_failed` meta is `attempts` only (rule 17 beats 16); `revokedReason=credential_changed` for other sessions on change (schema comment beats rule 12 wording)
 | B8 | Jobs module (pg-boss, cron table, `runOnce`, `runJob`) | B3, B4 | [ ] | | | | |
 
 **M1 reached when:** app boots, login works for all three roles, `/api/health/ready` is 200, CI green. — [ ]
@@ -123,8 +123,8 @@ Cross-cutting work added by the accepted product decisions. Each item is built i
 |---|---|---|---|---|---|---|---|---|---|
 | PD1 | QA staging tooling (PD-R11): `qa:run-job`, `qa:reset-job`, `qa:seed -- past-visits`, `qa:set-clock`, staging presets (idle lock 1 min, short TTL), mail fault domains `fail-temp.example.test` / `fail-perm.example.test`, signed-SNS tool; staging only, never production | B1, B2, B3, B4, B8, B11 | config, common, database/seeds, jobs, invites, test | B2 | [ ] | | | | Specified in `backend/test/SPEC.md` §4.9 |
 | PD2 | Unique index on (visit date, normalised phone) for non-cancelled visits (`Visit.phoneE164` + `uq_visit_date_phone`, SCHED-Q6) | B1, B9 | database, scheduling | B1 | [~] | 2026-12-13 | | | DB index + column done in B1; scheduling service logic in B9. Needs root `backend/SPEC.md` §3.2/§3.3 to list the column and index first |
-| PD3 | Server-side self-action block (reset, deactivate, role change ⇒ 409 `SELF_ACTION`) and session revoke on role change (USERS-Q5, AUTH-Q14) | B6, B7 | users, auth | B5 | [ ] | | | | |
-| PD4 | `auth.device_mismatch` audit row (AUTH-Q10) and masking of email/phone-like text in audit reasons (AUDIT-Q13) | B3, B5, B7 | common, audit, auth | B3, B5 | [ ] | | | | Legal confirmation pending for masking (AUDIT-Q13/Q14, O17) |
+| PD3 | Server-side self-action block (reset, deactivate, role change ⇒ 409 `SELF_ACTION`) and session revoke on role change (USERS-Q5, AUTH-Q14) | B6, B7 | users, auth | B5 | [x] | | | | |
+| PD4 | `auth.device_mismatch` audit row (AUTH-Q10) and masking of email/phone-like text in audit reasons (AUDIT-Q13) | B3, B5, B7 | common, audit, auth | B3, B5 | [x] | | | | Legal confirmation pending for masking (AUDIT-Q13/Q14, O17) |
 | PD5 | `Visit.version` bump on requirement/candidate edits; past-day metric cache invalidation on correction/anonymisation (REPORTING-Q13) | B9, B17, B18 | scheduling, reporting, admin | B9 | [ ] | | | | |
 | PD6 | Audit immutability trigger (UPDATE/DELETE rejected) in all environments including test (AUDIT-Q15) | B1 | database/migrations | B1 | [x] | 2026-12-13 | 2026-12-13 | see git log | Triggers + tests (A16) done in B1. Fifth initial migration; `resetDb()` stays on `TRUNCATE`; needs root §3.3 listing |
 
