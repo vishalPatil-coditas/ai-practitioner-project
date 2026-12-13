@@ -172,7 +172,7 @@ export default function GatePage() {
               ))}
             </div>
           )}
-          <div className="gate-col" role="listbox" aria-label={searching ? 'Search results' : 'List'}>
+          <div className="gate-col" role={shown.length ? "listbox" : undefined} aria-label={searching ? "Search results" : "List"}>
             {shown.length === 0 && <p className="muted" style={{ padding: 16 }}>{searching ? 'No match. You can record an unscheduled arrival.' : 'Nobody here right now.'}</p>}
             {shown.map((v) => (
               <div key={v.id} className="grow-row" role="option" aria-selected={v.id === sel} tabIndex={0} onClick={() => setSel(v.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(v.id)}>

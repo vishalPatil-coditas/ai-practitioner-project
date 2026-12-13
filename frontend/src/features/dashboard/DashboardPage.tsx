@@ -203,7 +203,7 @@ export default function DashboardPage() {
             <div className="card-b" style={{ padding: '8px 0 0' }}>
               {alerts.length === 0 && <p className="muted" style={{ padding: 16 }}>No alerts.</p>}
               {alerts.map((a) => (
-                <div className="alert-item" key={a.id} style={a.acknowledgedAt || !a.requiresAck ? { opacity: 0.7 } : undefined}>
+                <div className="alert-item" key={a.id}>
                   <span className={`sev ${a.severity === 'info' ? '' : a.severity}`}><Icon name={ALERT_ICON[a.type] ?? 'info'} /></span>
                   <div style={{ flex: 1 }}><div className="t">{a.title}</div><div className="m">{istHM(a.createdAt)}{a.resolvedAt ? ' · resolved' : ''}</div></div>
                   {a.requiresAck && !a.acknowledgedAt && <button className="btn btn-outline btn-sm" onClick={() => run(ack.mutateAsync(a.id))}>Acknowledge</button>}
