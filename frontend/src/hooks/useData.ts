@@ -27,7 +27,7 @@ function useInvalidating<V, R>(fn: (v: V) => Promise<R>, keys: readonly (readonl
   return useMutation({ mutationFn: fn, onSuccess: () => { keys.forEach((k) => void qc.invalidateQueries({ queryKey: k })); } });
 }
 const STAFF = [qk.dashboardAll, qk.dayAll, qk.alerts] as const;
-const GATE = [qk.gate] as const;
+const GATE = [['gate']] as const; // prefix: also refreshes gate search results
 
 export const useSetReady = () => useInvalidating((v: { id: string; ready: boolean; version?: number }) => (v.ready ? post<VisitDTO>(`/visits/${v.id}/ready`, {}) : del<VisitDTO>(`/visits/${v.id}/ready`)), STAFF);
 export const useNoShow = () => useInvalidating((v: { id: string; note?: string }) => post<VisitDTO>(`/visits/${v.id}/no-show`, v.note ? { note: v.note } : {}), STAFF);
