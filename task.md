@@ -2,8 +2,8 @@
 
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
-**Last updated:** 2026-12-13 (P0 done) · **Current milestone:** M0 (scaffold done; M1 next)
-**Next up:** `B1` (Database schema, migrations, seeds)
+**Last updated:** 2026-12-13 (B1 done) · **Current milestone:** M1 in progress (P0, B1 done)
+**Next up:** `B2` (Config: `AppConfig`, `SettingsService`)
 
 ---
 
@@ -46,7 +46,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
-| B1 | Database schema, migrations, seeds | P0 | [ ] | | | | |
+| B1 | Database schema, migrations, seeds | P0 | [x] | 2026-12-13 | 2026-12-13 | see git log | Schema, 5 migrations, DB helpers, baseline seed, CI gates C1–C5/C10 done; verified on a local PostgreSQL 17 (spec says 16, CI uses 16). **Deferred:** dev fixtures (`db:seed:dev` only runs baseline + guard), `qa:seed past-visits`, `.migration-rules` C4 runs in CI only. `audit_feed` has 14 columns incl. `meta` (root §3.3/AUDIT-Q1 beat the 13-column plan text). `TEST_DATABASE_ADMIN_URL` interim harness until B4 |
 | B2 | Config (`AppConfig`, `SettingsService`) | B1 | [ ] | | | | |
 | B3 | Common (errors, envelope, guards, idempotency, Clock/IST, EventBus, tokens) | B1, B2 | [ ] | | | | |
 | B4 | Test harness (Testcontainers, FakeClock, fake email, factories) | B1, B2, B3 | [ ] | | | | |
@@ -122,11 +122,11 @@ Cross-cutting work added by the accepted product decisions. Each item is built i
 | ID | Item | Fold into | Owner | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | PD1 | QA staging tooling (PD-R11): `qa:run-job`, `qa:reset-job`, `qa:seed -- past-visits`, `qa:set-clock`, staging presets (idle lock 1 min, short TTL), mail fault domains `fail-temp.example.test` / `fail-perm.example.test`, signed-SNS tool; staging only, never production | B1, B2, B3, B4, B8, B11 | config, common, database/seeds, jobs, invites, test | B2 | [ ] | | | | Specified in `backend/test/SPEC.md` §4.9 |
-| PD2 | Unique index on (visit date, normalised phone) for non-cancelled visits (`Visit.phoneE164` + `uq_visit_date_phone`, SCHED-Q6) | B1, B9 | database, scheduling | B1 | [ ] | | | | Needs root `backend/SPEC.md` §3.2/§3.3 to list the column and index first |
+| PD2 | Unique index on (visit date, normalised phone) for non-cancelled visits (`Visit.phoneE164` + `uq_visit_date_phone`, SCHED-Q6) | B1, B9 | database, scheduling | B1 | [~] | 2026-12-13 | | | DB index + column done in B1; scheduling service logic in B9. Needs root `backend/SPEC.md` §3.2/§3.3 to list the column and index first |
 | PD3 | Server-side self-action block (reset, deactivate, role change ⇒ 409 `SELF_ACTION`) and session revoke on role change (USERS-Q5, AUTH-Q14) | B6, B7 | users, auth | B5 | [ ] | | | | |
 | PD4 | `auth.device_mismatch` audit row (AUTH-Q10) and masking of email/phone-like text in audit reasons (AUDIT-Q13) | B3, B5, B7 | common, audit, auth | B3, B5 | [ ] | | | | Legal confirmation pending for masking (AUDIT-Q13/Q14, O17) |
 | PD5 | `Visit.version` bump on requirement/candidate edits; past-day metric cache invalidation on correction/anonymisation (REPORTING-Q13) | B9, B17, B18 | scheduling, reporting, admin | B9 | [ ] | | | | |
-| PD6 | Audit immutability trigger (UPDATE/DELETE rejected) in all environments including test (AUDIT-Q15) | B1 | database/migrations | B1 | [ ] | | | | Fifth initial migration; `resetDb()` stays on `TRUNCATE`; needs root §3.3 listing |
+| PD6 | Audit immutability trigger (UPDATE/DELETE rejected) in all environments including test (AUDIT-Q15) | B1 | database/migrations | B1 | [x] | 2026-12-13 | 2026-12-13 | see git log | Triggers + tests (A16) done in B1. Fifth initial migration; `resetDb()` stays on `TRUNCATE`; needs root §3.3 listing |
 
 ---
 
@@ -183,3 +183,4 @@ Append one row per session. Newest at the bottom.
 | 2026-12-13 | Reviewed `requirement.md` and all 38 SPEC.md files; wrote `plan.md`; ratified 17 spec-conflict decisions; applied six spec edits; created this tracker. No code written | — | — | P0 |
 | 2026-12-13 | Applied the accepted product decisions to the `common`, `config`, `database` (+ migrations, seeds) and `test` specs, `plan.md` and this tracker; added build items PD1–PD6 and the R2 strict-body client-compatibility note. No code written, nothing marked done | — | — | P0 |
 | 2026-12-13 | Implemented P0: backend (Nest, jest, dependency-cruiser layering, time-ban lint) and frontend (Vite/React/TS, ESLint layer ladder, fetch ban) scaffolds, CI workflow. Docker unavailable locally | P0 | — | B1 |
+| 2026-12-13 | Implemented B1: Prisma schema (16 models/enums), five migrations (init, indexes, checks, audit_feed, audit triggers), PrismaService/tx/locks/versioning/error classifier, baseline seed + guards, migration lint and drift scripts, CI wiring. Tested against a private local Postgres 17 (system service needs a password I do not have) | B1, PD6 | PD2 (index only) | B2 |

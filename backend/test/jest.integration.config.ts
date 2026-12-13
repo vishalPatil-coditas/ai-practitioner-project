@@ -7,6 +7,9 @@ const config: Config = {
   testMatch: ['<rootDir>/test/**/*.int-spec.ts'],
   transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.json' }] },
   setupFiles: ['<rootDir>/test/support/set-tz.ts'],
+  globalSetup: '<rootDir>/test/support/global-setup.ts',
+  globalTeardown: '<rootDir>/test/support/global-teardown.ts',
+  maxWorkers: 1, // interim: suites share one database until B4 adds per-worker DBs
   testTimeout: 30_000,
   passWithNoTests: true,
 };
