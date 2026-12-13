@@ -35,6 +35,8 @@ export interface TransitionCtx {
   closeOpen?: boolean;
   slotStart?: Date;
   slotEnd?: Date | null;
+  /** Extra non-PII keys merged into the event data (e.g. pull-forward `replacesVisitId`). */
+  extra?: Record<string, unknown>;
   set?: CorrectionSet;
   /** Explicit "now" (jobs, tests). Defaults to the Clock. */
   at?: Date;
@@ -50,7 +52,7 @@ type SettingsSnapshot = Awaited<ReturnType<SettingsService['get']>>;
 type SlotSettings = Pick<SettingsSnapshot, 'officeDays' | 'officeOpenTime' | 'officeCloseTime'>;
 
 const sec = (a: Date | null, b: Date): number => (a ? Math.max(0, Math.floor((b.getTime() - a.getTime()) / 1000)) : 0);
-const NEEDS_TODAY: VisitOp[] = ['arrive', 'admit', 'exit', 'step_out', 'left_before_admit', 'no_show', 'no_show_undo', 'ready_mark', 'ready_clear'];
+const NEEDS_TODAY: VisitOp[] = ['pull_forward', 'arrive', 'admit', 'exit', 'step_out', 'left_before_admit', 'no_show', 'no_show_undo', 'ready_mark', 'ready_clear'];
 const KEEP_EVENT_KEYS = ['before', 'after', 'changedFields', 'passNumber', 'passOutcome', 'reEntry', 'source', 'requirementId', 'rescheduledFromId', 'inviteStatus'];
 
 export function assertSlotEnd(visitDate: string, slotStart: Date, slotEnd?: Date | null): void {
@@ -202,19 +204,22 @@ export class VisitsService {
         if (previous.ready) throw invalid({ reason: 'READY' });
         const slot = c.slotStart;
         if (!slot) throw new Error('pull_forward needs slotStart');
-        if (istDateOf(slot) !== visitDay || slot >= previous.slotStart || slot < now) {
-          throw new AppError('VALIDATION_ERROR', { message: 'Invalid pull-forward slot', details: [{ path: 'slotStart', message: 'must be earlier than the current slot, not in the past, on the same date' }] });
+        const minute = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+        if (istDateOf(slot) !== visitDay || slot < minute) {
+          throw new AppError('VALIDATION_ERROR', { message: 'Invalid pull-forward slot', details: [{ path: 'slotStart', message: 'must be on the same date and not in the past' }] });
         }
-        assertSlotEnd(visitDay, slot, c.slotEnd ?? previous.slotEnd);
+        if (slot >= previous.slotStart) throw new AppError('SLOT_NOT_EARLIER', { message: 'The new slot must be earlier than the current one', details: [{ path: 'slotStart', message: 'must be earlier than the current slot' }] });
+        const slotEnd = c.slotEnd !== undefined ? c.slotEnd : previous.slotEnd ? new Date(slot.getTime() + (previous.slotEnd.getTime() - previous.slotStart.getTime())) : null;
+        assertSlotEnd(visitDay, slot, slotEnd);
         const patch: Prisma.VisitUncheckedUpdateInput = {
           slotStart: slot,
-          ...(c.slotEnd !== undefined ? { slotEnd: c.slotEnd } : {}),
+          slotEnd,
           ...this.recomputeLate(previous, slot, settings.graceMinutes, now),
         };
         const visit = await this.write(tx, previous, patch);
         await this.appendEvent(
           tx, visitId, 'pulled_forward',
-          { before: { slotStart: previous.slotStart.toISOString() }, after: { slotStart: slot.toISOString() }, changedFields: ['slotStart'] },
+          { before: { slotStart: previous.slotStart.toISOString() }, after: { slotStart: slot.toISOString() }, oldSlotStart: previous.slotStart.toISOString(), newSlotStart: slot.toISOString(), changedFields: ['slotStart', 'slotEnd'], ...(c.extra ?? {}) },
           { fromStatus: previous.status, toStatus: previous.status, occurredAt: now },
         );
         return { visit, previous, changed: true };

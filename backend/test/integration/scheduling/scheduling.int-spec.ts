@@ -331,7 +331,7 @@ describe('state machine via transition()', () => {
 
   it('pull-forward: earlier than the slot and not in the past; ready target rejected', async () => {
     const v = await create({ slotStart: slot('15:00') });
-    await expect(run(v.id, 'pull_forward', { slotStart: new Date(slot('16:00')) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(run(v.id, 'pull_forward', { slotStart: new Date(slot('16:00')) })).rejects.toMatchObject({ code: 'SLOT_NOT_EARLIER' });
     await expect(run(v.id, 'pull_forward', { slotStart: new Date(slot('09:30')) })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const r = await run(v.id, 'pull_forward', { slotStart: new Date(slot('11:00')) });
     expect(r.visit.slotStart).toEqual(new Date(slot('11:00')));

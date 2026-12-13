@@ -35,7 +35,7 @@ export const TEST_ENV = {
   APP_BASE_URL: 'http://localhost:5173',
 };
 
-export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; imports?: Type[]; sessionGuard?: Type; withSettings?: boolean } = {}) {
+export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; imports?: Type[]; sessionGuard?: Type; withSettings?: boolean; stubJobs?: boolean } = {}) {
   const config = loadConfig({ ...TEST_ENV, DATABASE_URL: process.env.DATABASE_URL });
   const clock = opts.clock ?? new MutableClock();
 
@@ -60,9 +60,12 @@ export async function createHttpApp(controllers: Type[], opts: { clock?: Clock; 
   })
   class TestAppModule {}
 
-  const moduleRef = await Test.createTestingModule({ imports: [TestAppModule] })
-    .overrideProvider(Clock).useValue(clock)
-    .compile();
+  let builder = Test.createTestingModule({ imports: [TestAppModule] }).overrideProvider(Clock).useValue(clock);
+  if (opts.stubJobs) {
+    const { JobsService } = await import('../../src/modules/jobs');
+    builder = builder.overrideProvider(JobsService).useValue({ register: () => undefined, enqueue: async () => ({ jobId: 'stub', coalesced: false }), has: () => true });
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app, config);
   await app.init();
