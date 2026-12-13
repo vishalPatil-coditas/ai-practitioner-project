@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13 (B3 done) · **Current milestone:** M1 in progress (P0, B1–B3 done)
-**Next up:** `B8` (Jobs)
+**Next up:** `B9` (Scheduling core)
 
 ---
 
@@ -53,7 +53,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | B5 | Audit module | B3, B4 | [x] | 2026-12-13 | 2026-12-13 | see git log | `record` (same-tx, actor from context, allow-lists, masking, caps), `AuditDiff`, `AuditQueryService` over `audit_feed` (keyset, IST day filters, INVALID_CURSOR), `sanitizeExportFilters`; 18 int tests + sole-writer unit test. Ruling: whole-value ISO dates/UUIDs are exempt from phone masking (a date has 8 digits). Anonymised staff "Former user" label deferred to B6 (User has no anonymised flag) |
 | B6 | Users module | B5 | [x] | 2026-12-13 | 2026-12-13 | see git log | All 8 routes, last-admin row locks, SELF_ACTION, no-op saves, list sort/NULLs-last, auth-facing atomic counters, ensureSeedAdmin, argon2 hasher; 17 int + 4 unit tests. Seed CLI still uses its own hash until B7/B20 wires `ensureSeedAdmin` (deferred). PD3 session-revoke half lands with B7 listeners
 | B7 | Auth module (sessions, lockout, idle lock, `SessionGuard`) | B5, B6 | [x] | 2026-12-13 | 2026-12-13 | see git log | Login/lockout/unknown-user mirror, sessions (sha256, supersede, idle lock, sweep), `SessionGuard` wired in AppModule, device binding + `auth.device_mismatch`, change-credential, revocation listeners, 7-day session purge task; 16 int tests; verified end-to-end on the booted app with a CLI-seeded admin. Rulings: `login_failed` meta is `attempts` only (rule 17 beats 16); `revokedReason=credential_changed` for other sessions on change (schema comment beats rule 12 wording)
-| B8 | Jobs module (pg-boss, cron table, `runOnce`, `runJob`) | B3, B4 | [ ] | | | | |
+| B8 | Jobs module (pg-boss, cron table, `runOnce`, `runJob`) | B3, B4 | [x] | 2026-12-13 | 2026-12-13 | see git log | pg-boss 10.4 (own pool, schema `pgboss`), `JobsService` register/enqueue/runJob, cron table, handler wrapper (system context `job:name:id`, failure logs), `JobExecutionService.runOnce`, `daily-tick`, `housekeeping` runner, dead-letter worker, `pgboss` health check; 10 int tests incl. real processing + dead-letter. **Deferred:** `JobsModule` is not imported by AppModule yet (boot requires handlers for every scheduled job; owners land in B13/B15/B20 → wire then); `jobs.queueLagSeconds` in `/health/ready` and the queue-monitor timer; `qa:run-job`/`qa:reset-job` (PD1). `findOpenJob` returns the live job id for coalesced singleton sends
 
 **M1 reached when:** app boots, login works for all three roles, `/api/health/ready` is 200, CI green. — [ ]
 
