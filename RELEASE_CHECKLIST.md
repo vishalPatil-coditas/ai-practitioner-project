@@ -40,10 +40,10 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 
 ## 3. Operations (needs deployment environment)
 
-- [ ] HTTPS-only deployment; cookie `Secure` flag on (`COOKIE_SECURE=true`); CSP header review
-- [ ] Daily DB backups, 30-day retention, documented restore test
-- [ ] Health monitoring on `/api/health/ready`
-- [ ] SES sender verified, SNS webhook subscribed (real email never sent during development)
+- [ ] (needs servers) HTTPS-only deployment; cookie `Secure` flag on (`COOKIE_SECURE=true`); CSP header review
+- [ ] (needs servers) Daily DB backups, 30-day retention, documented restore test
+- [ ] (needs servers) Health monitoring on `/api/health/ready`
+- [ ] (needs servers) SES sender verified, SNS webhook subscribed (real email never sent during development)
 - [ ] Production config hard rules (pepper, origins) validated by a real boot with production env
 
 ## 4. Release blockers
@@ -59,5 +59,5 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 ## 5. Retention and privacy (DPDP)
 
 - Retention purge job and anonymisation are implemented and integration-tested (`admin.int-spec.ts`).
-- Dry run on production-shaped data: **Open**.
+- Dry run on production-shaped data: **Open** (needs a server copy). Retention and deletion-request process: **approved**.
 - Deletion-request procedure: an Admin anonymises the candidate from the Admin area (audited, `visit.*` history keeps no personal data); the retention job purges aged records after the configured months (default 6). A written runbook with owner and response time is still needed.

@@ -33,3 +33,7 @@ Each row shows what the code does today, so a "no change needed" answer costs no
 - **O7/O17:** anonymise personal data after retention and keep history (HR/Legal still to confirm 6 months).
 - **O18:** TA and Admin may export CSV; every export is audited.
 - **O10/O16:** paper log is the offline fallback; no offline storage or sync.
+
+## Sign-offs (2026-12-13)
+Approved by the owners: retention 6 months with anonymisation (O7/O17); deletion-request process (O7); privacy notice and CSV export by TA and Admin (O18); no government ID at the gate (O4); gate device and paper fallback (O10/O16); pass count, grace, office hours and one visit per day (O1–O3, O5); build over buy (O27).
+**Still waiting on real servers:** invite sender domain and SES (O9), backups and monitoring (O26), HTTPS hosting.
