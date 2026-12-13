@@ -6,6 +6,8 @@ export interface AppErrorOptions {
   /** Present only for VERSION_CONFLICT: the current resource so the UI can merge. */
   current?: unknown;
   cause?: unknown;
+  /** Rare override of the code's default HTTP status (the SNS webhook answers VALIDATION_ERROR with 400). */
+  status?: number;
 }
 
 /** The only thing services throw. HTTP status is derived from the code, never passed by callers. */
@@ -20,7 +22,7 @@ export class AppError extends Error {
   ) {
     super(opts.message ?? code, opts.cause === undefined ? undefined : { cause: opts.cause });
     this.name = 'AppError';
-    this.status = ERROR_STATUS[code];
+    this.status = opts.status ?? ERROR_STATUS[code];
     this.details = opts.details;
     this.current = opts.current;
   }
