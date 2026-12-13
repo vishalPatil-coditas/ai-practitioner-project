@@ -1,0 +1,167 @@
+# Task Tracker — Interview & Visitor Management System
+
+Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
+
+**Last updated:** 2026-12-13 (decision 13 settled) · **Current milestone:** M0 (not started — planning complete, no code written)
+**Next up:** `P0` (Repo, tooling, CI)
+
+---
+
+## How to use this file (rules for every agent session)
+
+1. **Start of session:** read this file, then `plan.md` (the section for your task) and the folder `SPEC.md` named there. Do not redo anything marked `[x]`.
+2. **Pick work:** take the first task whose status is `[ ]` and whose **Depends on** tasks are all `[x]`. Prefer the order in the tables. Do not start a task whose dependencies are not done.
+3. **Claim it:** change its status to `[~]` and fill **Session** with today's date before writing any code.
+4. **Finish it:** only mark `[x]` after the task's verify command (named in `plan.md`) has actually been run and passed, and the layering lint is clean. Fill **Done on**, **Commit** (short hash) and **Notes** (anything the next session must know: deviations, follow-ups, flaky tests).
+5. **Blocked:** use `[!]`, write the reason in **Notes**, and add a line under "Open issues". Never mark done to get past a block.
+6. **Spec conflicts or surprises:** do not guess. Record them under "Open issues" and, if a decision is needed, ask the user.
+7. **End of session:** update **Last updated**, **Current milestone**, **Next up**, and append one row to the "Session log". Commit this file together with the work (`git commit --no-verify`, no attribution trailers).
+8. Keep edits to this file small and factual. Do not rewrite or reorder rows; do not delete history.
+
+**Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done and verified · `[!]` blocked
+
+---
+
+## Pre-implementation checklist
+
+| Item | Status | Notes |
+|---|---|---|
+| Requirements and specs reviewed, `plan.md` written | [x] | 2026-12-13 |
+| 17 spec-conflict decisions ratified (plan.md "Decisions to ratify") | [x] | 2026-12-13, all as recommended |
+| Spec edits for decisions 1–6 applied (coordination, realtime, audit, auth, users, root backend, frontend services) | [x] | 2026-12-13. A later search may still find old wording elsewhere |
+| Decision 13 (staff touch target 36 px vs N12 "≥48 px") | [x] | 2026-12-13, decided on judgment at the user's direction: N12 ("usable by non-technical staff after 10 minutes of training; large touch targets") is about the Security gate screen. Gate: ≥48 px, primary actions ≥64 px. TA/Admin desktop: 36 px, which clears WCAG 2.2 AA minimum target size (24 px). Revisit only if the product owner objects |
+| Initial git commit of `requirement.md`, specs, `plan.md`, `task.md` | [ ] | Repo has no commits yet. Done as part of `P0` |
+
+---
+
+## Phase 0 — Scaffold
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| P0 | Repo, tooling, CI (both apps, docker compose, dependency-cruiser, lint bans, CI stages) | — | [ ] | | | | |
+
+## Phase 1 — Backend foundation (M1)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| B1 | Database schema, migrations, seeds | P0 | [ ] | | | | |
+| B2 | Config (`AppConfig`, `SettingsService`) | B1 | [ ] | | | | |
+| B3 | Common (errors, envelope, guards, idempotency, Clock/IST, EventBus, tokens) | B1, B2 | [ ] | | | | |
+| B4 | Test harness (Testcontainers, FakeClock, fake email, factories) | B1, B2, B3 | [ ] | | | | |
+| B5 | Audit module | B3, B4 | [ ] | | | | |
+| B6 | Users module | B5 | [ ] | | | | |
+| B7 | Auth module (sessions, lockout, idle lock, `SessionGuard`) | B5, B6 | [ ] | | | | |
+| B8 | Jobs module (pg-boss, cron table, `runOnce`, `runJob`) | B3, B4 | [ ] | | | | |
+
+**M1 reached when:** app boots, login works for all three roles, `/api/health/ready` is 200, CI green. — [ ]
+
+## Phase 2 — Scheduling and invites (M2)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| B9 | Scheduling core (state machine, requirements, visits, duplicates, QR token) | B5, B7 | [ ] | | | | |
+| B10 | Bulk import (CSV/XLSX preview and commit) | B9 | [ ] | | | | |
+| B11 | Invites and email (queue, SES/SMTP, QR PNG, SNS webhook, reconcile) | B8, B9 | [ ] | | | | |
+
+## Phase 3 — Gate, dashboard read model, realtime (M3)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| B12 | Pass service and atomic admit | B9 | [ ] | | | | |
+| B13 | Gate operations (scan, search, arrive, exit, unscheduled, close-open) | B12 | [ ] | | | | |
+| B16 | Reporting: dashboard read model (counters, snapshot, `LiveReadService`) | B13 | [ ] | | | | Numbered out of sequence on purpose (M3 needs it before coordination) |
+| B19 | Realtime gateway (Socket.IO) | B7, B16 | [ ] | | | | |
+
+**Backend half of M3 reached when:** B12, B13, B16, B19 are done. — [ ]
+
+## Phase 4 — Coordination (M4)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| B14 | Ready, late check, no-show, pull-forward, contact notes | B13 | [ ] | | | | |
+| B15 | Unscheduled resolution, alerts, alert jobs | B8, B14 | [ ] | | | | |
+
+## Phase 5 — Reporting and admin (M5)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| B17 | Reports: history, metrics, CSV export, end-of-day | B15, B16 | [ ] | | | | |
+| B18 | Admin (settings, audit viewer, corrections, unblock, anonymise, retention) | B11, B15 | [ ] | | | | |
+| B20 | Backend end-to-end, contract snapshot, load smoke | B17, B18, B19 | [ ] | | | | |
+
+## Phase 6 — Frontend
+
+F1–F4 may start once B1 and the `backend/SPEC.md` DTOs are frozen, working against MSW handlers; they do not wait for B9+.
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| F1 | Foundations: styles, assets, public, types, utils | P0 | [ ] | | | | |
+| F2 | Services (`apiClient`, socket, session, queryKeys, liveCache) | F1 | [ ] | | | | |
+| F3 | Hooks | F2 | [ ] | | | | |
+| F4 | Shared components | F3 | [ ] | | | | |
+| F5 | App shell and auth feature | F4 | [ ] | | | | Needs a running backend (B7) for manual login check |
+| F6 | Scheduling feature | F5 | [ ] | | | | **M2 reached** when B9–B11 and F1–F6 are done |
+| F7 | Dashboard and coordination features | F5 | [ ] | | | | |
+| F8 | Gate feature | F5 | [ ] | | | | **M3 reached** when B12, B13, B16, B19, F7, F8 are done |
+| F9 | Reports feature | F5 | [ ] | | | | |
+| F10 | Admin feature | F5 | [ ] | | | | **M4 / M5 frontend reached** when F7, F9, F10 are done |
+| F11 | PWA, e2e (Flow A and B), accessibility, performance | F6, F7, F8, F9, F10, B20 | [ ] | | | | |
+
+## Phase 7 — Hardening and release (M6)
+
+| ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|
+| H1 | Release readiness (edge cases E1–E15, NFRs N1–N12, ops, retention dry run) | B20, F11 | [ ] | | | | |
+
+---
+
+## Milestones
+
+| M | Outcome | Reached | Date |
+|---|---|---|---|
+| M1 | Foundation boots; login works; CI green | [ ] | |
+| M2 | TA can schedule, import, and email invites with QR | [ ] | |
+| M3 | Vertical slice: scan → arrive → Ready → admit → exit, live on dashboard | [ ] | |
+| M4 | Late → No-show → pull forward; alerts; unscheduled arrivals | [ ] | |
+| M5 | Reports, EOD, CSV, admin, retention | [ ] | |
+| M6 | Hardening: PWA, e2e, load, a11y, ops | [ ] | |
+
+---
+
+## Release blockers outside engineering (track, do not code)
+
+| Item | Owner | Status | Notes |
+|---|---|---|---|
+| O9 Invite sender address, branding, SPF/DKIM | TA / IT | [ ] | Needed before SES production use |
+| O7 / O17 Legal sign-off on retention (anonymise vs delete) and deletion-request process | HR / Legal | [ ] | |
+| O10 Gate device and Wi-Fi coverage | Facilities / IT | [ ] | Paper fallback only (D32) |
+| O26 RPO / RTO sign-off (proposed 24 h / 4 h) | IT | [ ] | |
+| O27 Build-vs-buy market check | Product owner | [ ] | |
+| Licensed `alert.mp3` and logo assets (CI release build rejects the placeholder) | Design | [ ] | |
+| PWA `theme_color` hex value | Design | [ ] | |
+
+---
+
+## Open issues
+
+Append new items here (date, task ID, what, who must decide). Move to "Resolved" when closed.
+
+| Date | Task | Issue | Status |
+|---|---|---|---|
+| — | — | None yet | — |
+
+### Resolved
+
+| Date | Task | Issue | Resolution |
+|---|---|---|---|
+| — | — | None yet | — |
+
+---
+
+## Session log
+
+Append one row per session. Newest at the bottom.
+
+| Date | Session summary | Tasks completed | Tasks in progress | Next up |
+|---|---|---|---|---|
+| 2026-12-13 | Reviewed `requirement.md` and all 38 SPEC.md files; wrote `plan.md`; ratified 17 spec-conflict decisions; applied six spec edits; created this tracker. No code written | — | — | P0 |
