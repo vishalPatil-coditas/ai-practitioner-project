@@ -367,6 +367,7 @@ describe('reconcile, anonymise, template preview', () => {
       const c = await getDb().candidate.create({ data: { name: 'R', email: 'r@example.test', phone: '+919000000077' } });
       return { candidateId: c.id, requirementId: req.id, visitDate: new Date('2026-12-14'), slotStart: new Date('2026-12-14T05:00:00Z'), phoneE164: c.phone, qrToken: 'qr-token-reconcile' };
     })()), createdAt: new Date('2026-12-12T04:00:00Z') } });
+    const svc = t.app.get(InvitesService);
     expect(await svc.reconcile()).toMatchObject({ queued: 1 });
     expect(await messages(v.id)).toHaveLength(1);
     expect(await svc.reconcile()).toMatchObject({ queued: 0 });
