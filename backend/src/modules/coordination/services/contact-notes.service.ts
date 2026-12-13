@@ -24,6 +24,12 @@ export class ContactNotesService {
     return { id: n.id, outcome: n.outcome, etaMinutes: n.etaMinutes, note: removed && n.note ? '[removed]' : n.note, author: { id: n.authorId, displayName: names.get(n.authorId) ?? '' }, createdAt: n.createdAt };
   }
 
+  /** R70/R16: note text is the only PII on ContactNote. Called by admin's AnonymisationService only. */
+  async anonymiseContactNotes(tx: import('../../../database').TxClient, visitIds: string[]): Promise<void> {
+    if (visitIds.length === 0) return;
+    await tx.contactNote.updateMany({ where: { visitId: { in: visitIds } }, data: { note: null } });
+  }
+
   async list(visitId: string) {
     const v = await this.prisma.visit.findUnique({ where: { id: visitId }, include: { candidate: { select: { anonymisedAt: true } } } });
     if (!v) throw new AppError('NOT_FOUND', { message: 'Visit not found' });

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { RequestContext } from '../../../src/common';
 import { EodJobs, ReportingModule } from '../../../src/modules/reporting';
