@@ -35,7 +35,7 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 | N11 | Backups 30 days, RPO 24 h / RTO 4 h, restore test | Open | Needs production infrastructure |
 | A11y | axe: 0 serious/critical | Verified | Playwright: login, gate, dashboard, schedule, reports, admin. Contrast issue on dimmed alerts and an empty-listbox role were fixed |
 | Bundle | login ≤200 kB gzip, gate ≤250 kB gzip | Verified | Build: main ≈86 kB gzip, gate chunk ≈5 kB gzip (no WASM scanner yet) |
-| PWA | Installable manifest, no `/api` in precache | Verified (static) | `pwa.spec.ts` on `dist/`. Lighthouse "Installable" and offline banner not run |
+| PWA | Installable manifest, no `/api` in precache | Verified (static) | `pwa.spec.ts` on `dist/`. Chrome installability check passes (Playwright, CDP; Lighthouse 12 dropped its PWA audit); offline banner verified |
 | Other N2/N4/N6–N10/N12 | Not individually walked | Open | Needs a pass against a seeded environment |
 
 ## 3. Operations (needs deployment environment)
