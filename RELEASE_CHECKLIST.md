@@ -60,4 +60,4 @@ Last updated: 2026-12-13. Backend: 112 unit, 257 integration, 4 e2e. Frontend: 1
 
 - Retention purge job and anonymisation are implemented and integration-tested (`admin.int-spec.ts`).
 - Dry run on production-shaped data: **Open** (needs a server copy). Retention and deletion-request process: **approved**.
-- Deletion-request procedure: an Admin anonymises the candidate from the Admin area (audited, `visit.*` history keeps no personal data); the retention job purges aged records after the configured months (default 6). A written runbook with owner and response time is still needed.
+- Deletion-request procedure: an Admin anonymises the candidate from the Admin area (audited, `visit.*` history keeps no personal data); the retention job purges aged records after the configured months (default 6). Runbook: `DELETION_RUNBOOK.md` (response period to be filled in by HR/Legal).
