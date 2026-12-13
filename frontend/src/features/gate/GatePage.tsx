@@ -5,6 +5,7 @@ import { Flag, Icon, LiveIndicator, PassCounter, Sheet, StatusBadge } from '@/co
 import { useAdmit, useArrive, useExit, useGateSnapshot, useLeftBeforeAdmit, useRecordUnscheduled } from '@/hooks/useData';
 import { useLive, useLiveStatus } from '@/hooks/useLive';
 import { useNow } from '@/hooks/useNow';
+import { useOnline } from '@/hooks/useOnline';
 import { useLogout, useSession } from '@/hooks/useSession';
 import { ApiError, get, messageOf, post } from '@/services/apiClient';
 import { setLocked } from '@/services/live';
@@ -57,6 +58,7 @@ function LockScreen({ name, onUnlocked, onSwitch }: { name: string; onUnlocked: 
 export default function GatePage() {
   const { data: me } = useSession();
   const logout = useLogout();
+  const online = useOnline();
   const nav = useNavigate();
   useLive('gate');
   const live = useLiveStatus();
@@ -159,6 +161,7 @@ export default function GatePage() {
         </div>
       </div>
 
+      {!online && <div className="banner" role="alert" style={{ margin: '0 16px' }}><Icon name="info" />You are offline. What you see may be out of date and actions will not be saved. Use the paper log and enter it later.</div>}
       {msg && <div className="banner" role="alert" style={{ margin: '0 16px' }}><Icon name="info" />{msg}<button className="btn btn-ghost btn-sm" onClick={() => setMsg(null)}>Dismiss</button></div>}
 
       <div className="gate-body">

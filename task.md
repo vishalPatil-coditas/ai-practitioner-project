@@ -3,7 +3,7 @@
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
 **Last updated:** 2026-12-13
-**Next up:** `F11` (PWA, Playwright e2e, a11y, perf), then `H1`
+**Next up:** finish F11 (Flow B e2e, Lighthouse), frontend polish, then the open items in `RELEASE_CHECKLIST.md`
 
 ---
 
@@ -190,3 +190,4 @@ Append one row per session. Newest at the bottom.
 | 2026-12-13 | Built a clickable **demo preview** of the frontend (not the real F1–F5): design tokens + CSS lifted from layout.html, Login, Dashboard, Schedule, Gate (+lock, pass picker, exit outcome) on a browser-local fake store (`frontend/src/demo/`) that mirrors server rules and syncs across tabs. F1–F11 stay `[ ]`: no apiClient/MSW/socket, hooks, real components or tests per spec yet; the demo store is to be replaced by `services/` + MSW. Not visually checked by me (browser extension unavailable); lint, typecheck, 6 unit tests and build pass | — | — | B4 or F-tasks |
 | 2026-12-13 | **Backend complete (B1–B20, M1–M5 backend):** B4 harness, B5 audit, B6 users, B7 auth, B8 jobs, B9 scheduling core, B10 bulk import, B11 invites/email, B12 passes + atomic admit, B13 gate, B14 coordination, B15 alerts + unscheduled resolution, B16 dashboard read model, B17 reports/CSV/EOD + jobs, B18 admin (settings, corrections, privacy, retention), B19 realtime gateway, B20 wiring + e2e. 112 unit / 257 integration / 4 e2e tests green on a local PostgreSQL 17; the real app boots with /health/ready up. Rulings and deferrals are in each row above. | B4–B20 | — | F1 |
 | 2026-12-13 | Frontend rewired from fake demo store to real API (apiClient, live cache, session, all pages incl. reports/admin/change-credential); typecheck/lint/14 vitest/build pass; smoke-checked in Chrome | F1–F10 (basic) | — | F11, H1 |
+| 2026-12-13 | F11 mostly done: PWA manifest + service worker, Playwright e2e (gate flow, lock, unknown QR, offline banner, axe on all routes, PWA static checks), a11y fixes, undo-no-show Sheet; H1 started: RELEASE_CHECKLIST.md written with verified/open items | F11 (partial), H1 (partial) | F11, H1 | Flow B e2e, Lighthouse, QR camera scanner, ops items |

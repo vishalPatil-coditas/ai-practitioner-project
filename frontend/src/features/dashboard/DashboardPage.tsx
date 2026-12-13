@@ -69,6 +69,8 @@ export default function DashboardPage() {
   const ready = useSetReady();
   const noShow = useNoShow();
   const undo = useUndoNoShow();
+  const [undoFor, setUndoFor] = useState<string | null>(null);
+  const [undoReason, setUndoReason] = useState("");
   const ack = useAckAlert();
   const ackAll = useAckAll();
   const [q, setQ] = useState('');
@@ -185,7 +187,7 @@ export default function DashboardPage() {
                       {live && v.ready && <button className="btn btn-outline btn-sm" onClick={() => run(ready.mutateAsync({ id: v.id, ready: false }))}><Icon name="check" />Unmark ready</button>}
                       {live && !v.ready && <button className="btn btn-outline btn-sm" onClick={() => run(ready.mutateAsync({ id: v.id, ready: true }))}><Icon name="check" />Mark ready</button>}
                       {isToday && v.status === 'scheduled' && v.late && <>{' '}<button className="btn btn-destructive btn-sm" onClick={() => setConfirm(v)}>No-show…</button></>}
-                      {isToday && v.status === 'no_show' && <button className="btn btn-outline btn-sm" onClick={() => { const reason = window.prompt('Why are you undoing the no-show? (at least 5 characters)'); if (reason && reason.trim().length >= 5) run(undo.mutateAsync({ id: v.id, reason: reason.trim() })); }}>Undo no-show</button>}
+                      {isToday && v.status === 'no_show' && <button className="btn btn-outline btn-sm" onClick={() => { setUndoFor(v.id); setUndoReason(''); }}>Undo no-show</button>}
                     </td>
                   </tr>
                 );
@@ -221,6 +223,13 @@ export default function DashboardPage() {
         </Sheet>
       )}
       {resolve && <ResolveSheet item={resolve} onClose={() => setResolve(null)} />}
+      {undoFor && (
+        <Sheet title="Undo no-show" sub="Say why. This is recorded in the history." onClose={() => setUndoFor(null)}
+          footer={<><button className="btn btn-outline" onClick={() => setUndoFor(null)}>Cancel</button>
+            <button className="btn btn-primary" data-primary disabled={undoReason.trim().length < 5 || undo.isPending} onClick={() => { run(undo.mutateAsync({ id: undoFor, reason: undoReason.trim() })); setUndoFor(null); }}>Undo no-show</button></>}>
+          <div className="field"><label htmlFor="undo-reason">Reason (at least 5 characters)</label><input id="undo-reason" className="input" autoFocus value={undoReason} onChange={(e) => setUndoReason(e.target.value)} /></div>
+        </Sheet>
+      )}
     </div>
   );
 }

@@ -59,3 +59,10 @@ test('axe: no serious/critical issues on login and gate', async ({ page }) => {
   r = await new AxeBuilder({ page }).analyze();
   expect(r.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
 });
+
+test('Offline: banner appears within 2 s', async ({ page, context }) => {
+  await guardLogin(page);
+  await context.setOffline(true);
+  await expect(page.getByRole('alert').filter({ hasText: 'You are offline' })).toBeVisible({ timeout: 2000 });
+  await context.setOffline(false);
+});

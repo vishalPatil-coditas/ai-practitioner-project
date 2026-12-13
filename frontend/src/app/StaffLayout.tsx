@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Icon, LiveIndicator } from '@/components/ui';
 import { useLive, useLiveStatus } from '@/hooks/useLive';
+import { useOnline } from '@/hooks/useOnline';
 import { useLogout, useSession } from '@/hooks/useSession';
 import { get } from '@/services/apiClient';
 import { qk } from '@/services/queryKeys';
@@ -10,6 +11,7 @@ interface Summary { unacked: number; byType: Record<string, number> }
 
 export function StaffLayout() {
   const { data: me } = useSession();
+  const online = useOnline();
   const nav = useNavigate();
   const logout = useLogout();
   useLive('staff');
@@ -47,6 +49,7 @@ export function StaffLayout() {
           </button>
         </div>
       </header>
+      {!online && <div className="banner" role="alert" style={{ margin: '8px 16px' }}><Icon name="info" />You are offline. What you see may be out of date and actions will not be saved. Use the paper log and enter it later.</div>}
       <Outlet />
     </div>
   );
