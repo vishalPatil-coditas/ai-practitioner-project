@@ -149,15 +149,19 @@ export class VisitsService {
     return {};
   }
 
-  /** R56: bounds for a supplied occurredAt. */
+  /** R56 / G-14: bounds for a supplied occurredAt; within 60 s of now it is treated as now (not back-entered). */
   private async resolveOccurredAt(tx: TxClient, v: Visit, c: TransitionCtx, now: Date): Promise<{ at: Date; backEntered: boolean }> {
     if (!c.occurredAt) return { at: now, backEntered: false };
     const at = c.occurredAt;
-    const dayStart = startOfIstDay(dbDateToIso(v.visitDate));
-    const last = await tx.visitEvent.findFirst({ where: { visitId: v.id, toStatus: { not: null } }, orderBy: { occurredAt: 'desc' }, select: { occurredAt: true } });
-    if (at > now || at < dayStart || (last && at < last.occurredAt)) {
-      throw new AppError('BACKDATE_INVALID', { message: 'occurredAt is outside the allowed range', details: [{ path: 'occurredAt', message: 'must be today, not in the future, and not before the previous event' }] });
+    const bad = (reason: string) => new AppError('BACKDATE_INVALID', { message: 'occurredAt is outside the allowed range', details: { reason, path: 'occurredAt' } });
+    if (at > now) {
+      if (at.getTime() - now.getTime() <= 60_000) return { at: now, backEntered: false };
+      throw bad('future');
     }
+    if (at < startOfIstDay(dbDateToIso(v.visitDate))) throw bad('before_visit_date');
+    const last = await tx.visitEvent.findFirst({ where: { visitId: v.id, toStatus: { not: null } }, orderBy: { occurredAt: 'desc' }, select: { occurredAt: true } });
+    if (last && at < last.occurredAt) throw bad('before_previous_event');
+    if (now.getTime() - at.getTime() <= 60_000) return { at: now, backEntered: false };
     return { at, backEntered: true };
   }
 
