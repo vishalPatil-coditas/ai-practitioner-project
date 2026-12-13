@@ -4,6 +4,7 @@ export * from './events/visit-events';
 export * from './scheduling.module';
 export * from './services/candidates.service';
 export * from './services/duplicate-check.service';
+export * from './services/import.service';
 export * from './services/requirements.service';
 export * from './services/visits-query.service';
 export * from './services/visits.service';
