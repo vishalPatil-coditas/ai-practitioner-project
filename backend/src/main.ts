@@ -1,13 +1,24 @@
 import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import { loadEnvFile } from './config/load-env';
+import { ConfigError, loadConfig } from './config/app-config';
 
 async function bootstrap(): Promise<void> {
-  if (process.env.TZ !== 'Asia/Kolkata') {
-    throw new Error('TZ must be Asia/Kolkata (N10)');
+  loadEnvFile();
+  let config;
+  try {
+    config = loadConfig(process.env);
+  } catch (e) {
+    if (e instanceof ConfigError) {
+      console.error(e.message);
+      process.exit(1);
+    }
+    throw e;
   }
+  // Nest is imported after config validated and TZ applied, so no Date is created in the wrong zone.
+  const { NestFactory } = await import('@nestjs/core');
+  const { AppModule } = await import('./app.module');
   const app = await NestFactory.create(AppModule);
-  await app.listen(Number(process.env.PORT ?? 3000));
+  await app.listen(config.port);
 }
 
 void bootstrap();

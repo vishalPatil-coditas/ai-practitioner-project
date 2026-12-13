@@ -35,6 +35,9 @@ module.exports = {
     rule('l5-admin-no-reporting', mod('admin'), mod('reporting'), 'no sibling imports within L5'),
     rule('l5-no-upward', rx(layers.L5), rx(layers.L6), 'L5 never imports realtime'),
     rule('l6-realtime-narrow', mod('realtime'), `${M}/(?!reporting|auth|realtime)`, 'realtime imports reporting, auth, common only'),
+    rule('config-no-common', '^src/config/', '^src/common/', 'config never imports common (R4)'),
+    rule('app-config-isolated', '^src/config/app-config\\.ts$', '^src/(?!config/env\\.schema\\.ts)', 'app-config.ts imports nothing from other backend folders (R4)'),
+    rule('settings-service-db-only', '^src/config/settings\\.service\\.ts$', '^src/(common|modules)/', 'settings.service imports only database (R4)'),
     rule('database-no-common', '^src/database/', '^src/common/', 'database never imports common (L0 import order)'),
   ],
   options: {

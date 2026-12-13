@@ -2,8 +2,8 @@
 
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
-**Last updated:** 2026-12-13 (B1 done) · **Current milestone:** M1 in progress (P0, B1 done)
-**Next up:** `B2` (Config: `AppConfig`, `SettingsService`)
+**Last updated:** 2026-12-13 (B2 done) · **Current milestone:** M1 in progress (P0, B1, B2 done)
+**Next up:** `B3` (Common plumbing)
 
 ---
 
@@ -47,7 +47,7 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | ID | Task | Depends on | Status | Session | Done on | Commit | Notes |
 |---|---|---|---|---|---|---|---|
 | B1 | Database schema, migrations, seeds | P0 | [x] | 2026-12-13 | 2026-12-13 | see git log | Schema, 5 migrations, DB helpers, baseline seed, CI gates C1–C5/C10 done; verified on a local PostgreSQL 17 (spec says 16, CI uses 16). **Deferred:** dev fixtures (`db:seed:dev` only runs baseline + guard), `qa:seed past-visits`, `.migration-rules` C4 runs in CI only. `audit_feed` has 14 columns incl. `meta` (root §3.3/AUDIT-Q1 beat the 13-column plan text). `TEST_DATABASE_ADMIN_URL` interim harness until B4 |
-| B2 | Config (`AppConfig`, `SettingsService`) | B1 | [ ] | | | | |
+| B2 | Config (`AppConfig`, `SettingsService`) | B1 | [x] | 2026-12-13 | 2026-12-13 | see git log | `AppConfig` token is the string `APP_CONFIG` (interface and value cannot share a Nest token). `SettingsService` needs `EventEmitterModule` registered in AppModule (done in B3 wiring). PD1 config keys done; `.env.staging-qa.example` added |
 | B3 | Common (errors, envelope, guards, idempotency, Clock/IST, EventBus, tokens) | B1, B2 | [ ] | | | | |
 | B4 | Test harness (Testcontainers, FakeClock, fake email, factories) | B1, B2, B3 | [ ] | | | | |
 | B5 | Audit module | B3, B4 | [ ] | | | | |
@@ -184,3 +184,4 @@ Append one row per session. Newest at the bottom.
 | 2026-12-13 | Applied the accepted product decisions to the `common`, `config`, `database` (+ migrations, seeds) and `test` specs, `plan.md` and this tracker; added build items PD1–PD6 and the R2 strict-body client-compatibility note. No code written, nothing marked done | — | — | P0 |
 | 2026-12-13 | Implemented P0: backend (Nest, jest, dependency-cruiser layering, time-ban lint) and frontend (Vite/React/TS, ESLint layer ladder, fetch ban) scaffolds, CI workflow. Docker unavailable locally | P0 | — | B1 |
 | 2026-12-13 | Implemented B1: Prisma schema (16 models/enums), five migrations (init, indexes, checks, audit_feed, audit triggers), PrismaService/tx/locks/versioning/error classifier, baseline seed + guards, migration lint and drift scripts, CI wiring. Tested against a private local Postgres 17 (system service needs a password I do not have) | B1, PD6 | PD2 (index only) | B2 |
+| 2026-12-13 | Implemented B2: env schema + loadConfig (Secret redaction, production hard rules, QA presets), SettingsService (60 s cache, event invalidation, strict row-parse), .env examples, layering rules for config | B2 | — | B3 |

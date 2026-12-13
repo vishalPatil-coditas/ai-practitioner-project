@@ -17,5 +17,10 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
   ...tseslint.configs.recommended,
   { files: ['src/**/*.ts'], rules: timeBans },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/config/**', 'src/main.ts', 'src/database/seeds/**', '**/*.spec.ts'],
+    rules: { 'no-restricted-properties': ['error', { object: 'process', property: 'env', message: 'Read configuration through AppConfig (config/).' }] },
+  },
   { files: ['src/common/time/**', '**/*.spec.ts', 'test/**'], rules: { 'no-restricted-syntax': 'off', 'no-restricted-imports': 'off' } },
 );
