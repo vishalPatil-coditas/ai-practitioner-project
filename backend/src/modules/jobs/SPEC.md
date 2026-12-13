@@ -1,6 +1,6 @@
 # jobs — Module Specification
 
-**Parent contract:** `backend/SPEC.md` (v1.0), sections 8 (jobs catalogue), 1.4 (loss protection), 10.4 (env), and the binding resolutions R4, R5, R6, R14, R15 (`reconciliation.md`, which win over any conflicting text here). In this file `Rn` inside the rule tables are this module's own rule numbers; binding resolutions are written `res. Rn`, "resolution Rn" or `Resolved: Rn`. Names of jobs, tables, env variables and events are the root's.
+**Parent contract:** `backend/SPEC.md` (v1.0), sections 8 (jobs catalogue), 1.4 (loss protection), 10.4 (env), and the binding resolutions R4, R5, R6, R14, R15 (`reconciliation.md`, which win over any conflicting text here). In this file `Rn` inside the rule tables are this module's own rule numbers; binding resolutions are written `res. Rn`, "resolution Rn" or `Resolved: Rn`. Names of jobs, tables, env variables and events are the root's. The accepted product decisions in `product-decisions.md` (global rules R1-R12 there, written `PD-R<n>`, and rows `JOBS-Q1`..`JOBS-Q15` plus the cited rows of other modules) are final and are applied below; where they differ from older wording, they win.
 
 ## 1. Purpose
 
@@ -35,6 +35,13 @@ Does not own: the business logic of any other job. Each handler lives in the mod
 | N7 | system actor context for job-originated writes (R12) |
 | O26 | failure alerting, queue lag (R50-R54) |
 | D35 | this file |
+| PD-R11, JOBS-Q1 | QA tooling `qa:run-job`, `qa:reset-job`, `qa:set-clock` (R70-R72) |
+| PD-R12, JOBS-Q2, JOBS-Q15, SCHED-Q16 | 2-minute visibility target for job-driven effects (R73) |
+| JOBS-Q3, JOBS-Q6, JOBS-Q9, COORD-Q12, COORD-Q17 | per-minute handler rules (R60-R66) |
+| JOBS-Q4, JOBS-Q13 | settings freshness (R20, R42, R74) |
+| JOBS-Q5 | health fields `jobs.queueLagSeconds`, `jobs.deadLetterCount` (R6, R52) |
+| JOBS-Q7, JOBS-Q8, COORD-Q8, REPORTING-Q16 | EOD / carry-over alert wording and counting (R25, R26, 4.3) |
+| JOBS-Q10, JOBS-Q11, JOBS-Q12, AUDIT-Q1 | retention skip rule, actor, one audit row per run (R34-R36) |
 
 ## 3. Planned files
 
@@ -67,7 +74,7 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 |---|---|
 | `JobExecution` | read + write (sole writer) |
 | `pgboss.*` schema | owned by pg-boss (created and migrated by `boss.start()`, outside Prisma; Prisma never references it) |
-| `Settings` | read via `SettingsService` (`officeDays`, `officeOpenTime`, `endOfDayTime`) |
+| `Settings` | read via `SettingsService` (`officeDays`, `officeOpenTime`, `endOfDayTime`, plus `graceMinutes` and `passesFullAlertMinutes` for the handlers of 4.3); `passesFullAlertMinutes` is an integer 1-240 (default 15), edited in Admin -> Settings -> "Alerts & operations" |
 
 `JobExecution` has a string primary key (`key`), so its raw `INSERT` needs no generated id; raw SQL quotes camelCase columns (`"jobName"`) (res. R6).
 
@@ -83,7 +90,7 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 | `retention-purge` | `0 2 * * *` | singleton | 1800 | 2 |
 | `housekeeping` | `0 3 * * *` | singleton | 600 | 1 |
 
-`short` = at most one queued run at a time (extra sends are dropped), so a stopped worker does not accumulate a backlog of per-minute runs. Where the pinned pg-boss version lacks queue policies, the same effect is obtained with `singletonSeconds` on the schedule. Not scheduled by cron: `email-send` (event-driven), `eod-report` and `morning-carryover` (dispatched by `daily-tick`). **In `NODE_ENV=test` no cron schedule is registered** (res. R15); tests trigger a job with `JobsService.runJob(name, data?)`.
+`short` = at most one queued run at a time (extra sends are dropped), so a stopped worker does not accumulate a backlog of per-minute runs. Where the pinned pg-boss version lacks queue policies, the same effect is obtained with `singletonSeconds` on the schedule. Not scheduled by cron: `email-send` (event-driven), `eod-report` and `morning-carryover` (dispatched by `daily-tick`). **In `NODE_ENV=test` no cron schedule is registered** (res. R15); tests trigger a job with `JobsService.runJob(name, data?)`. On QA/staging (cron registered, `NODE_ENV` not `test`) QA triggers a job with `npm run qa:run-job -- <name>` (R70).
 
 ### 4.3 Job -> handler owner -> services called
 
@@ -91,13 +98,13 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 |---|---|---|---|
 | `email-send` | `invites` | `InvitesService`, `EmailProvider`, `VisitsService.setInviteStatus` | `invite.status_changed` |
 | `invites-reconcile` | `invites` | `InvitesService.reconcile()` | queues missing invites |
-| `late-check` | `coordination` | `VisitsService.transition` op `late_flag` (batch form `flagLateBatch`), then `EventBus` | `visit.late_flagged` per visit |
-| `passes-full-check` | `coordination` | `PassQueryService`, `AlertsService.raise/resolve` | `alert.created/updated` |
+| `late-check` | `coordination` | `VisitsService.transition` op `late_flag` (batch form `flagLateBatch`), then `EventBus`; office days and today's IST visits only (R60) | `visit.late_flagged` per visit |
+| `passes-full-check` | `coordination` | `PassQueryService`, `AlertsService.raise/resolve`; office days between `officeOpenTime` and `endOfDayTime` only (R61) | `alert.created/updated` |
 | `alerts-reconcile` | `coordination` | `UnscheduledService` queries, `PassQueryService`, `AlertsService` | alerts |
 | `daily-tick` | `jobs` | `SettingsService`, `Clock`, `JobExecutionService`, `JobsService.enqueue` | enqueues `eod-report`, `morning-carryover` |
-| `eod-report` | `reporting` | `EodReportService`, `AlertsService.raise`, `JobExecutionService.runOnce` | `eod_open_items` alert; never mutates visit status |
-| `morning-carryover` | `reporting` | same | `eod_open_items` alert with `payload.kind='carryover'` (the EOD alert uses `kind='eod'`, L8) |
-| `retention-purge` | `admin` | admin's `AnonymisationService`, which calls each owner's `anonymise*` (`scheduling.anonymiseCandidate`, `gate.anonymiseUnscheduled`, `coordination.anonymiseContactNotes`, `invites.anonymiseEmailMessages`) (res. R4), then `AuditService.record` | `AuditLog retention.run`, event `retention.completed` |
+| `eod-report` | `reporting` | `EodReportService`, `AlertsService.raise`, `JobExecutionService.runOnce` | `eod_open_items` alert with `payload.kind='eod'`, title "End of day: N open items"; never mutates visit status |
+| `morning-carryover` | `reporting` | same | `eod_open_items` alert with `payload.kind='carryover'`, title "Carried over: N open items from earlier days" (same alert type as the EOD alert, different `kind` and title; COORD-Q8, L8) |
+| `retention-purge` | `admin` | admin's `AnonymisationService`, which calls each owner's `anonymise*` (`scheduling.anonymiseCandidate`, `gate.anonymiseUnscheduled`, `coordination.anonymiseContactNotes`, `invites.anonymiseEmailMessages`) (res. R4), then `AuditService.record`; skips non-terminal and pass-holding visits (R34) | exactly one `AuditLog retention.run` per executed run (R35, R36), event `retention.completed` |
 | `housekeeping` | `jobs` (runner) | registered `HousekeepingTask`s (R32) | deletes expired rows |
 | `dead-letter` (queue) | `jobs` | logger | `job.dead_lettered` |
 
@@ -112,8 +119,8 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 | R3 | **Start phase** (`onApplicationBootstrap`, after every module has registered): start boss; create (idempotently) every queue with its options, including `dead-letter`; verify that every name in `schedules.ts` has a registered handler (missing -> boot fails); upsert every schedule from `schedules.ts` and unschedule any stored schedule not in the table; attach workers. |
 | R4 | Queue defaults (root 8): `retryLimit=2`, `retryDelay=30`, `retryBackoff=true`, `expireInSeconds=300`, `retentionDays=7`, `deadLetter='dead-letter'`; each job overrides per 4.2 and root 8 (`email-send`: `EMAIL_QUEUE_RETRY_LIMIT`/`EMAIL_QUEUE_RETRY_DELAY_SEC`, `localConcurrency=1`). All jobs run with `localConcurrency=1` unless the table says otherwise. |
 | R5 | **Graceful stop** in `beforeApplicationShutdown` (DB still open): `boss.stop({graceful: true})` waiting up to 30 s for in-flight handlers; unfinished jobs expire and are retried by pg-boss on the next start. Order: realtime and HTTP stop first, jobs next, Prisma last. |
-| R6 | `isHealthy()` is true only if boss is started and the pgboss schema is reachable. The `pgboss` `HEALTH_CONTRIBUTORS` entry makes `GET /api/health/ready` (outside `/api/v1`, res. R5) return 503 when false and otherwise report queue lag and dead-letter count as non-failing details. |
-| R7 | **Test mode (resolution R15).** When `NODE_ENV=test`, `boss.start()` still runs and queues/workers exist, but **no cron schedule is registered** (R3's schedule upsert is skipped); `JobsService.runJob(name, data?)` executes the registered handler once, in-process, through the handler wrapper (system context, `JobExecution` and singleton semantics intact) and resolves when it finishes. `runJob` throws outside `NODE_ENV=test`. Test settings are grace 0 and all 7 days office days, so tests of non-office-day behaviour override `officeDays` explicitly. |
+| R6 | `isHealthy()` is true only if boss is started and the pgboss schema is reachable. The `pgboss` `HEALTH_CONTRIBUTORS` entry makes `GET /api/health/ready` (outside `/api/v1`, res. R5) return 503 when false and otherwise report, as non-failing details, `jobs.queueLagSeconds` (age in seconds of the oldest `created` job over all queues, 0 when none) and `jobs.deadLetterCount` (rows in the `dead-letter` queue) (JOBS-Q5). These two fields and the logs of 5.6 are the only job-failure surface in the MVP; there is no job UI. |
+| R7 | **Test mode (resolution R15).** When `NODE_ENV=test`, `boss.start()` still runs and queues/workers exist, but **no cron schedule is registered** (R3's schedule upsert is skipped); `JobsService.runJob(name, data?)` executes the registered handler once, in-process, through the handler wrapper (system context, `JobExecution` and singleton semantics intact) and resolves when it finishes. `runJob` throws outside `NODE_ENV=test`. QA on staging does not use `runJob`; it uses the `qa:` scripts of R70-R72. Test settings are grace 0 and all 7 days office days, so tests of non-office-day behaviour override `officeDays` explicitly. |
 
 ### 5.2 Handler contract
 
@@ -121,7 +128,7 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 |---|---|
 | R10 | Handlers are **idempotent**: workers may run a job twice (expiry, retry, crash). Idempotency comes from one of: `singletonKey`, a `JobExecution` marker, a conditional UPDATE predicate, or an `Alert.dedupeKey` (root 8 column). |
 | R11 | Payloads contain ids and flags only (`{emailMessageId}`, `{trigger, requestedById}`, `{date}`), never PII. pg-boss keeps them 7 days. |
-| R12 | The wrapper establishes `RequestContext` with `actorKind=system`, `requestId=job:{name}:{jobId}` so `VisitEvent`/`AuditLog` rows written by handlers carry the system actor (N7). |
+| R12 | The wrapper establishes `RequestContext` with `actorKind=system`, `requestId=job:{name}:{jobId}` so `VisitEvent`/`AuditLog` rows written by handlers carry the system actor (N7). One exception (JOBS-Q11): for a `retention-purge` job whose payload has `trigger:'manual'`, the `retention.run` `AuditLog` row carries the Admin `requestedById` as actor (`actorKind=user`); the `requestId` stays `job:{name}:{jobId}`, and a cron run is System (R35). |
 | R13 | Time comes from the injected `Clock`; "today" is the IST date. Handlers never use `Date.now()` directly. |
 | R14 | Handlers never import Socket.IO and never throw for business no-ops (nothing to do = success). |
 
@@ -129,21 +136,25 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 
 | # | Rule |
 |---|---|
-| R20 | Runs every minute. Reads `Settings` fresh each run, so Admin edits to `endOfDayTime` and `officeOpenTime` apply on the next tick without rescheduling. |
+| R20 | Runs every minute. Reads `Settings` through `SettingsService` at each run (cache TTL at most 60 s, invalidated at once by `settings.updated` on the same instance; R74), so Admin edits to `endOfDayTime` and `officeOpenTime` apply on the next tick, and in any case within a minute, without rescheduling. |
 | R21 | Decision table (today = IST date, `isOfficeDay` = ISO weekday in `officeDays`): if `isOfficeDay` and `now >= endOfDayTime(today)` and no `JobExecution` key `eod:{today}` -> enqueue `eod-report` `{date: today}` with `singletonKey=eod:{today}`. If `isOfficeDay` and `now >= officeOpenTime(today)` and no key `carryover:{today}` -> enqueue `morning-carryover` `{date: today}` with `singletonKey=carryover:{today}`. Otherwise do nothing. |
 | R22 | The pre-check of `JobExecution` keeps the dispatcher from re-enqueuing every minute after the work is done. A downtime that spans `endOfDayTime` is caught up at restart if still the same IST day; a miss across midnight is not replayed (the next morning's carry-over covers older items, W8.2). |
 | R23 | `eod-report` and `morning-carryover` handlers (owned by `reporting`) wrap their body in `JobExecutionService.runOnce(key, jobName, fn)`. |
 | R24 | `runOnce(key, jobName, fn)`: in one transaction, `INSERT INTO "JobExecution"(key, jobName) ON CONFLICT DO NOTHING`; if no row inserted, return `skipped`; otherwise run `fn(tx)` and commit. If `fn` throws, the transaction rolls back, so the marker disappears and a retry runs again. A concurrent second executor blocks on the unique key until the first commits, then skips. |
-| R25 | Keys: `eod:{YYYY-MM-DD}` and `carryover:{YYYY-MM-DD}`; marker is written even when the report finds no items. |
+| R25 | Keys: `eod:{YYYY-MM-DD}` and `carryover:{YYYY-MM-DD}`; the marker is written even when the report finds no items (JOBS-Q7). With zero open items no alert is raised. Items that become open after the EOD time the same day are not alerted that day; the next office morning's carry-over picks them up (intended), and Security can still close them until midnight. |
+| R26 | **Alert wording and counting** (COORD-Q8, REPORTING-Q16). Both alerts have type `eod_open_items`. EOD: `payload.kind='eod'`, title "End of day: N open items". Carry-over: `payload.kind='carryover'`, title "Carried over: N open items from earlier days". A blocked pass is counted in the EOD alert of the day it was blocked and in the carry-over alert on each later office morning until it is unblocked, never twice within the same alert. |
 
 ### 5.4 Other job schedules and triggers
 
 | # | Rule |
 |---|---|
-| R30 | `retention-purge`: cron 02:00 IST; also enqueued by `POST /admin/retention/run` with `{trigger:'manual', requestedById}`. Both use `singletonKey='retention-purge'` (same key as admin's spec), so an overlapping cron and manual run collapse into one; the endpoint still answers 202 `{data:{queued:true, jobId}}` (res. R14), where `enqueue` returns the id of the new job or, when the singleton dropped the send, the id of the already queued or active job. The handler loops batches of 500, one transaction per batch, until nothing matches (predicate in root 8). |
+| R30 | `retention-purge`: cron 02:00 IST; also enqueued by `POST /admin/retention/run` with `{trigger:'manual', requestedById}`. Both use `singletonKey='retention-purge'` (same key as admin's spec), so an overlapping cron and manual run collapse into one; the endpoint still answers 202 `{data:{queued:true, jobId}}` (res. R14), where `enqueue` returns the id of the new job or, when the singleton dropped the send, the id of the already queued or active job. The endpoint is rate-limited to 2 per minute per user (429 `RATE_LIMITED`, not audited; PD-R6); `POST /admin/retention/run` accepts no body keys (an extra key is 422, a missing body is `{}`; PD-R2). The handler loops batches of 500, one transaction per batch, until nothing matches (predicate in root 8, narrowed by R34). |
 | R31 | Cron jobs are never configurable at runtime except through `Settings` read inside `daily-tick`; `retention-purge` (02:00) and `housekeeping` (03:00) are fixed. |
 | R32 | **Housekeeping** is a runner: `HOUSEKEEPING_TASKS` (**defined in `common`**, L0, res. R4, L6) is a multi-provider token; each table-owning module contributes a task that purges only its own tables, and `jobs` only consumes the token and runs them. Contributions: `auth` -> `Session` expired or revoked > 7 days; `common` -> `IdempotencyRecord` > 24 h (registered by `common` itself, L6); `scheduling` -> `ImportBatch.rows` nulled for batches > 24 h (status `expired` if still `previewed`) and batches > 30 days deleted; `jobs` -> `JobExecution` > 60 days. The runner executes tasks sequentially, isolates their failures (one failing task does not skip the rest, but the job then fails so it retries once), and logs per-task counts. |
 | R33 | pg-boss's own job archival/deletion (7-day retention) is left to its maintenance; no custom purge of `pgboss.*`. |
+| R34 | **Retention skips live visits** (JOBS-Q10). In addition to the root 8 predicate, `retention-purge` skips every visit that is not in a terminal state (`inside`, `stepped_out`, or any waiting status such as `scheduled`, `arrived`, `ready`) and every visit that holds a pass. Skipped visits are not anonymised and are reported in the run summary (counts per reason plus the visit ids, ids only, no PII), which goes into the `retention.run` audit `meta` and the job log. They are picked up by a later run once terminal and released. |
+| R35 | **Retention actor** (JOBS-Q11). Manual run: the actor of the `retention.run` row is the Admin who clicked (`requestedById` from the session, never from the request body). Cron run: System (R12). |
+| R36 | **One audit row per run** (JOBS-Q12, AUDIT-Q1). Every executed run writes exactly one `AuditLog retention.run` row, with zero counts when nothing was eligible. The write is idempotent on a run marker `JobExecution` key `retention:{jobId}` (same `runOnce` pattern as R24): a retry of the same pg-boss job after a crash does not write a second row, while a new run (new job id) writes its own row. The `meta` is the allow-listed, non-personal set defined by `audit` (counts, trigger, skipped summary of R34). |
 
 ### 5.5 Multiple instances (O23, O24)
 
@@ -151,7 +162,7 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 |---|---|
 | R40 | All scheduling state is in Postgres. pg-boss elects one scheduler by its cron monitor and fires each cron slot once (singleton per slot), regardless of how many app instances run; workers fetch with `FOR UPDATE SKIP LOCKED`. Result: with a second instance, `late-check`, `daily-tick`, `eod-report` and the others still run **once** per slot, unlike an in-process scheduler (the O23 concern). |
 | R41 | A job picked up twice (expiry, crash) is safe by R10; `eod-report`/`morning-carryover` additionally by `JobExecution`. |
-| R42 | Per-instance state that does **not** scale transparently, and is therefore a deployment rule rather than a job rule: the `email-send` token bucket (set `SES_MAX_SEND_RATE` to the per-instance share), `localConcurrency` (per process), the `SettingsService` cache (invalidated only by the in-process `settings.updated` event, so a second instance could run `daily-tick` on stale settings for up to its cache TTL), and Socket.IO (needs the Redis adapter, outside this module). |
+| R42 | Per-instance state that does **not** scale transparently, and is therefore a deployment rule rather than a job rule: the `email-send` token bucket (set `SES_MAX_SEND_RATE` to the per-instance share), `localConcurrency` (per process), the `SettingsService` cache (TTL at most 60 s and invalidated by the in-process `settings.updated` event, so a second instance could run `daily-tick` on stale settings for up to that 60 s; the MVP is single-instance, JOBS-Q13), and Socket.IO (needs the Redis adapter, outside this module). |
 | R43 | No leader flags, no advisory locks and no `JOBS_ENABLED` switch are added; every instance registers every handler. |
 | R44 | pg-boss's schedule table is the source of truth; a deploy with changed cron expressions converges at boot through R3. |
 
@@ -161,10 +172,32 @@ No REST endpoints are owned. `POST /admin/retention/run` belongs to `admin` and 
 |---|---|
 | R50 | D17 forbids e-mail alerts and `AlertType` has no job type, so failures are surfaced as **structured error logs** that infra alarms on (CloudWatch, root 10.5, O26). The wrapper logs `job.failed` (level `warn`, fields `jobName, jobId, attempt, retryLimit, willRetry, durationMs, error` with stack) on every thrown error, and `job.failed_final` (level `error`) when `willRetry=false`. |
 | R51 | The `dead-letter` worker logs each dead-lettered job once as `job.dead_lettered` (level `error`) with name, id and error; it never re-enqueues. |
-| R52 | `queue-monitor` is a timer (not a pg-boss job; the catalogue is unchanged) that every 60 s logs `job.queue_lag` at `warn` when the oldest `created` job of `email-send` is older than 5 minutes, and for any queue whose oldest job exceeds 5 minutes, and `job.dead_letter_growth` when dead-letter count increased. With several instances it duplicates log lines, which is harmless. |
+| R52 | `queue-monitor` is a timer (not a pg-boss job; the catalogue is unchanged) that every 60 s logs `job.queue_lag` at `warn` when the oldest `created` job of `email-send` is older than 5 minutes, and for any queue whose oldest job exceeds 5 minutes, and `job.dead_letter_growth` when dead-letter count increased. The same two measurements are exposed in `GET /api/health/ready` as `jobs.queueLagSeconds` and `jobs.deadLetterCount` (R6). With several instances it duplicates log lines, which is harmless. |
 | R53 | Repeated failure detection (for example 3 `job.failed_final` of `late-check` in 5 minutes) is an alarm rule on these log lines, not application state. |
 | R54 | Log fields obey the redaction rules of root 10.5; error messages from handlers must already be PII-free. |
 | R55 | A failed `eod-report` loses no data: the same content is available on demand at `GET /reports/eod`; only the proactive `eod_open_items` alert is missed until the next morning's carry-over. |
+
+### 5.7 Per-minute handler rules (handlers owned by `coordination`, decided here for the catalogue)
+
+| # | Rule |
+|---|---|
+| R60 | **`late-check` scope** (JOBS-Q9, COORD-Q17). Evaluated only on office days and only for visits dated today (IST). A threshold (`slotStart` + grace) that falls after midnight never flags; a visit still unresolved at midnight is handled by end-of-day and carry-over. |
+| R61 | **`passes-full-check` window** (JOBS-Q3). Runs only on office days, between `officeOpenTime` and `endOfDayTime` (IST). Outside that window no `passes_full` alert is raised. |
+| R62 | **Passes-full clock** (JOBS-Q3, COORD-Q12). "Full" means 0 free passes (a blocked pass is not free). The `passesFullAlertMinutes` (1-240, default 15) clock runs from `max(stateChangedAt)` over **any** pass change (exit, block, unblock, pool change, admit). |
+| R63 | **Passes-full dedupe** (JOBS-Q3). An unresolved `passes_full` alert blocks a new one, whether or not it was acknowledged: acknowledging neither resolves it nor allows a second alert. A new alert is possible only after the alert resolved (a pass became free) and the pool is full again for the full threshold. |
+| R64 | **Late recompute** (JOBS-Q6). Moving a slot later (edit, pull-forward, reschedule) recomputes Late, so the flag clears when the visit is no longer late at the new slot. Raising `graceMinutes` does not clear flags already set (COORD C-7); lowering it flags on the next tick. |
+| R65 | **Late after no-show undo** (COORD-Q9). Undoing a no-show keeps the Late chip and raises no new Late alert and no second `late_flagged` event. |
+| R66 | Per-minute handlers read settings as in R74 (JOBS-Q4). |
+
+### 5.8 QA tooling and timing (PD-R11, PD-R12)
+
+| # | Rule |
+|---|---|
+| R70 | **Run a job now.** On QA/staging only, never production, `npm run qa:run-job -- <name>` runs any job of the catalogue immediately through the handler wrapper (system context, `JobExecution` and singleton semantics intact, cron stays registered). It refuses to run when `NODE_ENV=production`. This is separate from `runJob` (R7), which stays test-mode only. |
+| R71 | **Reset a run marker.** `npm run qa:reset-job -- <name> <date>` deletes the `JobExecution` marker of that job and IST date (`eod:{date}`, `carryover:{date}`, and for retention the run marker of R36) so QA can repeat a once-a-day job. Same environment guard as R70. |
+| R72 | **Related QA scripts used by the job recipes.** `npm run qa:seed -- past-visits` creates old and past-dated visits and stale states (for carry-over, retention and housekeeping data); `qa:set-clock` moves IST time forward on staging; env presets give a short idle lock and short session TTL; mail fault-injection recipient domains `fail-temp.example.test` (retryable) and `fail-perm.example.test` (permanent) drive the `email-send` retry and failure paths. All are QA/staging only. |
+| R73 | **Visibility target** (PD-R12, JOBS-Q2, JOBS-Q15, SCHED-Q16). Anything driven by a job appears on screen within 2 minutes of its threshold (cron tick at most 60 s, plus processing, plus socket delivery at most 3 s): Late within 2 minutes of `slotStart` + grace (or of creating an already-late visit), `passes_full` within 2 minutes of the threshold, and the end-of-day alert by 19:32 for the default `endOfDayTime` 19:30. The first invite email is sent within 2 minutes of saving the visit, and a 100-row import is fully sent within 10 minutes. |
+| R74 | **Settings freshness** (JOBS-Q4, JOBS-Q13). Every job reads settings through `SettingsService` at each run; the cache TTL is at most 60 s and is invalidated at once by `settings.updated` on the same instance. A change to grace, `passesFullAlertMinutes`, `officeOpenTime`, `endOfDayTime` or `officeDays` therefore takes effect at the next run, and always within a minute. |
 
 ## 6. Events
 
@@ -203,6 +236,13 @@ Forbidden: importing `scheduling`, `invites`, `gate`, `coordination`, `reporting
 | Postgres briefly unavailable | pg-boss reconnects; `/api/health/ready` is 503 meanwhile; jobs resume with no loss (they are rows). |
 | Handler throws a non-retryable business error | Treated as a handler bug: logged `job.failed`, retried per options, ends in dead-letter and `job.failed_final`. |
 | `housekeeping` task fails | Other tasks still run; job fails once and retries (`retryLimit 1`) (R32). |
+| EOD with zero open items | No alert; marker `eod:{date}` still written; items that open later the same day are picked up by the next morning's carry-over (R25). |
+| Visit slot 23:50, grace 15 | Threshold falls after midnight: never flagged by `late-check` (R60). |
+| Non-office day, visit dated today with a passed slot | `late-check` does not flag; `passes-full-check` does not alert (R60, R61). |
+| Slot moved later on an already-Late visit | Late is recomputed and clears if no longer late (R64); raising grace does not clear existing flags. |
+| Old visit still `inside`, `stepped_out`, waiting, or holding a pass when retention runs | Skipped, not anonymised, listed in the run summary (R34). |
+| Retention job retried after a crash | One `retention.run` row only (R36). Run with nothing eligible: one row with zero counts. |
+| Third manual retention run within a minute by the same Admin | 429 `RATE_LIMITED`, no job, no audit row (R30). |
 
 ## 9. Acceptance criteria
 
@@ -226,20 +266,27 @@ Forbidden: importing `scheduling`, `invites`, `gate`, `coordination`, `reporting
 | AC16 | Given Admin changes `endOfDayTime` to 20:00 at 19:45 before any run, then no EOD runs at 19:45 and one at 20:00 (R20). |
 | AC17 | Given a stopped worker for 10 minutes, when restarted, then at most one queued `late-check` exists, not ten (4.2 `short`). |
 | AC18 | Given `POST /admin/retention/run` while a `retention-purge` is queued or active, then 202 `{data:{queued:true, jobId}}` with the existing job's id and still one job (R30). |
-| AC19 | Given 1 200 eligible visits, when `retention-purge` is run with `runJob('retention-purge')`, then it processes batches of 500 in separate transactions through the owners' `anonymise*` methods, writes one `AuditLog retention.run` with counts, and a rerun changes nothing (R30, R10, R7). |
+| AC19 | Given 1 200 eligible visits, when `retention-purge` is run with `runJob('retention-purge')`, then it processes batches of 500 in separate transactions through the owners' `anonymise*` methods, writes one `AuditLog retention.run` with counts, and a rerun changes nothing and writes its own `retention.run` row with zero counts (R30, R34, R36, R10, R7). |
 | AC20 | Given tasks contributed through `HOUSEKEEPING_TASKS` for sessions, idempotency records, import batches and `JobExecution`, when `housekeeping` runs (via `runJob`), then rows older than the thresholds in R32 are gone, newer rows remain, and one failing task does not stop the others (R32). |
 | AC21 | Given a handler that always throws, then each attempt logs `job.failed` with `willRetry`, the last logs `job.failed_final`, and the job lands in `dead-letter` where `job.dead_lettered` is logged once (R50, R51). |
-| AC22 | Given `email-send` queued for > 5 minutes, then `job.queue_lag` is logged within 60 s and `/api/health/ready` shows the lag without failing readiness (R52, R6). |
+| AC22 | Given `email-send` queued for > 5 minutes, then `job.queue_lag` is logged within 60 s and `/api/health/ready` shows `jobs.queueLagSeconds` (and `jobs.deadLetterCount`) without failing readiness (R52, R6). |
 | AC23 | Given any job payload and any `job.*` log line in an integration run, then no e-mail, name, phone or token appears (R11, R54). |
 | AC24 | Given `email-send` options, then `retryLimit=3`, `retryDelay=30`, `retryBackoff=true`, `localConcurrency=1` unless overridden by env (R4). |
 | AC25 | Given a fake clock, when tests advance it and call `runJob(name)`, then handlers use the injected `Clock`, never the wall clock (R13, R7). |
 | AC26 | Given `NODE_ENV=test`, then the pg-boss schedule table is empty, `runJob('late-check')` runs the handler once, and `runJob` throws when `NODE_ENV=production` (R7; resolution R15). |
+| AC27 | Given QA/staging, when `npm run qa:run-job -- <name>` runs, then the job executes once through the wrapper; `npm run qa:reset-job -- <name> <date>` removes that day's marker so the job can run again; both scripts refuse in production (R70, R71). |
+| AC28 | Given a visit dated today on an office day, when `slotStart` + grace passes, then Late and the `visit_late` alert show within 2 minutes; a visit whose threshold is after midnight, or any visit on a non-office day, is never flagged (R60, R73). |
+| AC29 | Given the pool is full for `passesFullAlertMinutes` on an office day between open and EOD time, then one `passes_full` alert shows within 2 minutes of the threshold; acknowledging it creates no second alert; outside the window or on a non-office day none is raised (R61-R63, R73). |
+| AC30 | Given an already-Late visit whose slot is moved so it is no longer late, then Late clears; raising grace leaves existing flags (R64). |
+| AC31 | Given EOD with open items, then the alert title is "End of day: N open items" with `kind='eod'`; given carry-over, then "Carried over: N open items from earlier days" with `kind='carryover'`; a blocked pass is counted once per alert (R26). |
+| AC32 | Given a retention run with an old `inside`, `stepped_out`, waiting or pass-holding visit, then that visit is not anonymised and appears in the run summary; the `retention.run` row exists even with zero counts, names the Admin as actor for a manual run and System for cron, and a crash retry writes no second row (R34-R36). |
+| AC33 | Given `GET /api/health/ready`, then the pg-boss details contain `jobs.queueLagSeconds` and `jobs.deadLetterCount` (R6). |
 
 ## 10. Out of scope
 
 - Business logic of every job (owned by `invites`, `coordination`, `reporting`, `admin`).
 - Socket.IO delivery, in-app alerts for job failure (no `AlertType`; D17).
-- A job-management UI or REST API (list, cancel, replay) and manual re-run of `eod-report`.
+- A job-management UI or REST API (list, cancel, replay) and manual re-run of `eod-report` through the product (the QA scripts of R70-R72 are staging tooling, not product). Job failures have no UI in the MVP (JOBS-Q5).
 - Metrics endpoint, tracing, paging/on-call integration (CloudWatch alarms are infra, O26).
 - Redis, BullMQ or any broker; leader election; cross-instance rate limiting (D29 single instance).
 - Backups of the `pgboss` schema beyond the shared DB backup (N11).
@@ -257,3 +304,13 @@ Forbidden: importing `scheduling`, `invites`, `gate`, `coordination`, `reporting
 | G7 | Multi-instance caveats that are not job-driven (token bucket, settings cache, Socket.IO) are listed as deployment rules (R42) rather than solved here. |
 | G8 | Resolved: R15. No cron in `NODE_ENV=test`; `runJob(name)` helper (R7). |
 | G9 | Resolved: L6. The `HOUSEKEEPING_TASKS` token is defined in `common` (L0), so `common` registers its own `IdempotencyRecord` purge task and `jobs` only consumes the token; no app-composition-layer workaround is needed. |
+| G10 | Resolved: JOBS-Q1 (PD-R11). QA triggers any job on staging with `qa:run-job`, resets markers with `qa:reset-job` (R70-R72); `runJob` stays test-only. Closes the "no QA way to run a job" gap. |
+| G11 | Resolved: JOBS-Q2, JOBS-Q15 (PD-R12). Job-driven effects visible within 2 minutes; EOD alert by 19:32; first invite email within 2 minutes; 100-row import within 10 minutes (R73). |
+| G12 | Resolved: JOBS-Q3, COORD-Q12. `passes-full-check` window, dedupe of acknowledged alerts, clock over any pass change, setting location (R61-R63, 4.1). |
+| G13 | Resolved: JOBS-Q4, JOBS-Q13. All jobs read settings at each run, cache TTL at most 60 s; MVP single-instance (R20, R42, R74). Supersedes the "fresh only for `daily-tick`" reading of R20. |
+| G14 | Resolved: JOBS-Q5. Failures visible in logs and in `/api/health/ready` as `jobs.queueLagSeconds` and `jobs.deadLetterCount`; no job UI (R6, R52). |
+| G15 | Resolved: JOBS-Q6, JOBS-Q9, COORD-Q17, COORD-Q9. Late recompute on slot move, office-day and today-only scope, no flag across midnight (R60, R64, R65). |
+| G16 | Resolved: JOBS-Q7, JOBS-Q8, COORD-Q8, REPORTING-Q16. Zero-item EOD writes the marker only; wording and counting of EOD vs carry-over alerts (R25, R26, 4.3). |
+| G17 | Resolved: JOBS-Q10, JOBS-Q11, JOBS-Q12, AUDIT-Q1. Retention skips live and pass-holding visits, manual run actor is the Admin, one audit row per executed run even with zero counts, idempotent on the run marker (R12, R34-R36). Overrides the root 8 predicate where it lacked the terminal-state guard. |
+| G18 | Resolved: JOBS-Q14. `passesFullAlertMinutes` is edited in Admin -> Settings -> "Alerts & operations" (frontend admin spec; named in 4.1). |
+| G19 | Resolved: PD-R2, PD-R6. `POST /admin/retention/run` takes no body keys (422 on extras), 2 per minute per user (429, not audited) (R30). |

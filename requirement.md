@@ -466,4 +466,34 @@ These close the open questions below. Tag [C]: decided by the product owner.
 | D34 | O1 / O2 / O3 / O8 | [C] Placeholder defaults, all editable by Admin: pass pool **N=15** (passes 1–15), grace period **15 min**, office hours **Mon–Sat 09:00–19:00 IST**, end-of-day job at **19:30 IST**, "passes full" alert after **15 min** to all TA users. |
 | D35 | — | [C] Specs: a **SPEC.md in every source folder**, using the same sections: Purpose · Requirements traced · Data / API contracts · Business rules · Events · Edge cases · Acceptance criteria · Out of scope. |
 
-Still open: O4 (ID verification: excluded for now), O6 (pull-forward: same requirement only, per W6.5), O7 / O17 (retention: **anonymise** personal fields in Candidate, Visit, VisitEvent notes and email logs; keep aggregates, pending Legal), O9 (sender address), O10 (gate device), O22 (concurrency: **optimistic locking with a version column; reject the stale write** [R]), O26 (RPO 24h / RTO 4h [R]), O27 (market check).
+### Decisions from QA open-question review (2026-12-13)
+
+These close the 162 open questions found by QA in the module `test-cases.md` files. Tag [C]: decided by the product owner. The full text of each rule, and the row-level decisions (`GATE-Q1` … `REALTIME-Q13`), are in `product-decisions.md`; the R-numbers below are its global rules.
+
+| # | Closes | Decision |
+|---|--------|----------|
+| D36 | R1 / R3 | [C] **Order of checks and `If-Match`.** Every request is checked in a fixed order (session, device id, role, unknown id, missing `If-Match`, validation, stale version, business rule). `If-Match` must be `"<n>"` or `W/"<n>"`; missing → 428, malformed → 422, stale → 412. See `product-decisions.md` R1, R3. |
+| D37 | R2 / O22 | [C] **Strict validation.** Unknown keys in a request body → 422; unknown query parameters are ignored; a malformed id in the path → 404; text fields are trimmed and whitespace-only counts as empty. Concurrency stays **optimistic locking** (O22). See R2. |
+| D38 | R4 | [C] **Lists.** Default 25 per page, maximum 100 (audit and report feeds: 50 / 200); bad paging values → 422; a page past the end is empty; descending sort is `-field`; empty values sort last in both directions. See R4. |
+| D39 | R5 | [C] **A save that changes nothing** returns the current data and writes no new version, audit row or event. See R5. |
+| D40 | R6 | [C] **Rate limits.** 300/min per user by default, 20/min per IP for login, 120/min for gate scan and search, 10/min for sensitive writes, 6/min shared across the three CSV exports, 60/min for admin routes. A throttled request is not a failed login and is not audited. See R6. |
+| D41 | R7 / AUDIT-Q12 | [C] **What is audited.** Successful changes and security events (failed login, lockout, unlock, device mismatch, session revoked or locked). Not audited: refused or failed business requests, requests rejected while locked, CSRF rejections. See R7. |
+| D42 | R8 / AUTH-Q10 | [C] **Device id.** Format `^[A-Za-z0-9-]{8,64}$`. Required for Security; for TA and Admin a malformed value is ignored. A device mismatch is 401 and the real session is kept, but it is audited. See R8. |
+| D43 | R9 | [C] **Phone numbers (MVP: India only).** A 10-digit mobile starting 6–9, optionally prefixed `+91`, `0091` or `0`; stored as `+91…`. Anything else is rejected, in the UI and the API. To be confirmed with the TA lead. See R9. |
+| D44 | R10 | [C] **Duration display.** Rounded to the nearest minute (`36m`, `1h 12m`, `<1m`); seconds are never shown. See R10. |
+| D45 | R11 | [C] **QA tooling on staging only, never production:** run or reset a job, seed past visits, short idle-lock and session presets, mail fault injection, a signed-SNS tool, and a clock switch. See R11. |
+| D46 | R12 | [C] **Response time.** Anything driven by a background job appears on screen within **2 minutes** of its threshold; the first invite email within 2 minutes of saving; a 100-row import fully sent within 10 minutes. See R12. |
+| D47 | AUDIT-Q14 / O17 | [C] **Staff names in audit rows** are read at read time; once a staff user is anonymised, old rows show **"Former user"**. Needs Legal confirmation under O17. See AUDIT-Q14. |
+| D48 | AUDIT-Q13 | [C] **Audit reasons:** a hint "Don't enter phone numbers or emails" under every free-text reason, and the server masks email- and phone-like values. Needs Legal confirmation. See AUDIT-Q13. |
+| D49 | USERS-Q5 / USERS-Q7 | [C] **Self-actions are blocked.** An Admin cannot reset, deactivate or change the role of their own account (409 `SELF_ACTION`); the last-active-Admin protection stays. See USERS-Q5. |
+| D50 | AUTH-Q14 / USERS-Q10 / AUTH-Q2 | [C] **Sessions end on risky changes.** A role change revokes that user's sessions; changing a credential signs out the user's other devices. See AUTH-Q14, AUTH-Q2. |
+| D51 | COORD-Q1 | [C] **Pull-forward default slot** is "now rounded up to the next 5 minutes", never earlier than now (not the vacated slot); if that is not earlier than the current slot the action is disabled with a reason. See COORD-Q1. |
+| D52 | REPORTING-Q11 | [C] **Walk-ins are never rows in the dashboard visit table**; they have their own Unscheduled section, so the Scheduled tile and its list agree. See REPORTING-Q11. |
+| D53 | COORD-Q12 / ADMIN-Q2 | [C] **"Passes full" alert minutes** are editable by Admin as an integer **1–240** (default 15), under Settings → Alerts & operations. The clock runs from the last change of any pass. See COORD-Q12, ADMIN-Q2. |
+| D54 | ADMIN-Q11 | [C] **Idle-lock time** stays environment-only (10 min, D28); it is not editable by Admin in the MVP. See ADMIN-Q11. |
+| D55 | ADMIN-Q3 | [C] **Privacy notice** is required in the Settings form and the API (D26). See ADMIN-Q3. |
+| D56 | REALTIME-Q11 / REALTIME-Q1 | [C] **Lock is Security-only** (the shared gate device); a locked session stays connected for lock notices only. See REALTIME-Q11, REALTIME-Q1. |
+| D57 | SCHED-Q6 | [C] **Duplicate protection by phone** is enforced in the database (one visit per phone per day, D21), so two parallel saves cannot both succeed. See SCHED-Q6. |
+| D58 | ADMIN-Q14 | [C] **Anonymised people stay anonymised:** a later visit with the same email or phone creates a new candidate record. See ADMIN-Q14. |
+
+Still open: O4 (ID verification: excluded for now), O6 (pull-forward: same requirement only, per W6.5), O7 / O17 (retention: **anonymise** personal fields in Candidate, Visit, VisitEvent notes and email logs; keep aggregates, pending Legal; D47 and D48 add the "Former user" label and reason masking, also pending Legal), O9 (sender address), O10 (gate device), O22 (concurrency: closed, **optimistic locking with a version column; reject the stale write**, see D37), O26 (RPO 24h / RTO 4h [R]), O27 (market check). O17 (staff names in the audit log) is answered by D47 and still needs Legal confirmation.

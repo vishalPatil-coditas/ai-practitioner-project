@@ -1,6 +1,6 @@
 # `backend/src/database/` — Prisma setup, schema layout, transactions, raw SQL (SPEC)
 
-**Status:** v1.0 · Conforms to `backend/SPEC.md` §3 (data model), §5.2 (atomic admit), §1.3 (layering). Layer **L0**. **The root §3.2 schema text is canonical** — this file does not restate field lists; it fixes how the schema is organised, constrained, accessed and evolved. Any field/enum change = change root first, then `schema.prisma`, then a migration.
+**Status:** v1.1 · Conforms to `backend/SPEC.md` §3 (data model), §5.2 (atomic admit), §1.3 (layering). Layer **L0**. Product decisions of 2026-12-13 (`product-decisions.md`) applied. **The root §3.2 schema text is canonical** — this file does not restate field lists; it fixes how the schema is organised, constrained, accessed and evolved. Any field/enum change = change root first, then `schema.prisma`, then a migration.
 
 ## 1. Purpose
 Own the persistence foundation: `schema.prisma` (16 models, 16 enums), the `PrismaService`, the transaction + after-commit hook mechanism, advisory-lock and raw-SQL helpers, Prisma error classification, and the conventions (naming, IST, versioning) all modules follow. Migrations and seeds have their own specs (`migrations/`, `seeds/`).
@@ -54,8 +54,8 @@ All field names/types/lengths per root §3.2. "Prisma idx" = declared in `schema
 | `Session` | uuid | `tokenHash` | `userId→User` | `(userId,revokedAt)`, `(deviceId,revokedAt)`, `(expiresAt)` | — | auth |
 | `JobRequirement` | uuid | `code` | — | — | — | scheduling |
 | `Candidate` | uuid | `email` (nullable) | — | `(phone)` | `idx_candidate_name_trgm`, `idx_candidate_phone_trgm` | scheduling (+admin anonymise) |
-| `Visit` | uuid | `qrToken`, `rescheduledFromId` | `candidateId`, `requirementId`, `rescheduledFromId→Visit` | `(visitDate,status)`, `(visitDate,slotStart)`, `(requirementId,visitDate)`, `(candidateId,visitDate)`, `(status,visitDate)`, `(importBatchId)` | `uq_visit_candidate_date`, `idx_visit_ready_queue`, `idx_visit_late_scan`, `idx_visit_invite_problem`, `chk_visit_inside/waiting/exited/ready/lba` | scheduling (`VisitsService.transition`) |
-| `VisitEvent` | bigint serial | — | `visitId→Visit` | `(visitId,id)`, `(type,occurredAt)`, `(occurredAt)`, `(recordedAt)` (R6; serves the `audit_feed` keyset on `at = recordedAt`) | — | scheduling (`appendEvent`) |
+| `Visit` | uuid | `qrToken`, `rescheduledFromId` | `candidateId`, `requirementId`, `rescheduledFromId→Visit` | `(visitDate,status)`, `(visitDate,slotStart)`, `(requirementId,visitDate)`, `(candidateId,visitDate)`, `(status,visitDate)`, `(importBatchId)` | `uq_visit_candidate_date`, `uq_visit_date_phone` (SCHED-Q6, §4.4), `idx_visit_ready_queue`, `idx_visit_late_scan`, `idx_visit_invite_problem`, `chk_visit_inside/waiting/exited/ready/lba` | scheduling (`VisitsService.transition`) |
+| `VisitEvent` | bigint serial | — | `visitId→Visit` | `(visitId,id)`, `(type,occurredAt)`, `(occurredAt)`, `(recordedAt)` (R6; serves the `audit_feed` keyset on `at = recordedAt`) | `trg_visitevent_immutable` (§4.4) | scheduling (`appendEvent`) |
 | `ImportBatch` | uuid | — | — (`createdById` plain) | — | — | scheduling |
 | `Pass` | `number` (int, manual) | `currentVisitId` | `currentVisitId→Visit` | `(state,active)` | `chk_pass_state` | **gate.PassService only** |
 | `UnscheduledArrival` | uuid | `resolvedVisitId` | `resolvedVisitId→Visit` | `(visitDate,status)` | — | gate (record) / coordination (resolve via `UnscheduledService`) |
@@ -63,14 +63,18 @@ All field names/types/lengths per root §3.2. "Prisma idx" = declared in `schema
 | `ContactNote` | uuid | — | `visitId→Visit` | `(visitId,createdAt)` | — | coordination |
 | `EmailMessage` | uuid | — | `visitId→Visit` | `(visitId,queuedAt)`, `(status,queuedAt)`, `(providerMessageId)` | — | invites |
 | `Settings` | int, default 1 | — | — | — | `chk_settings` | admin |
-| `AuditLog` | bigint serial | — | — | `(entityType,entityId,at)`, `(actorId,at)`, `(action,at)`, `(at)` | `audit_feed` view | **audit.AuditService only** |
+| `AuditLog` | bigint serial | — | — | `(entityType,entityId,at)`, `(actorId,at)`, `(action,at)`, `(at)` | `audit_feed` view, `trg_auditlog_immutable` (§4.4) | **audit.AuditService only** |
 | `IdempotencyRecord` | uuid | `(userId,key)` | — | `(createdAt)` | — | common |
 | `JobExecution` | `key` varchar(80) | — | — | — | — | jobs / reporting |
 
 Intentional non-FKs (root §3.2): actor/creator/author columns (`createdById`, `readyById`, `actorId`, `recordedById`, `resolvedById`, `blockedById`, `acknowledgedById`, `updatedById`), `Visit.importBatchId`, `Alert.unscheduledArrivalId`, `UnscheduledArrival.suspectedVisitId`, `Alert.passNumber`, `Visit.passNumber` — audit/history rows must survive entity changes and never block deletes/anonymisation. **No `onDelete: Cascade` anywhere**: rows are never deleted by the app (retention anonymises; housekeeping deletes only `Session`, `IdempotencyRecord`, `ImportBatch`, `JobExecution`).
 
 ### 4.4 Hand-written SQL objects (authoritative list = root §3.3; created by migrations)
-Extensions `pg_trgm`, `pgcrypto` · `uq_visit_candidate_date` (partial unique) · `chk_visit_inside`, `chk_visit_waiting`, `chk_visit_exited`, `chk_visit_ready`, `chk_visit_lba`, `chk_pass_state`, `chk_settings` · `idx_visit_ready_queue`, `idx_visit_late_scan`, `idx_visit_invite_problem`, `idx_candidate_name_trgm`, `idx_candidate_phone_trgm`, `idx_alert_open` · view `audit_feed`. All identifiers in these statements are **double-quoted camelCase** (root §3.3 prints some unquoted; Postgres would fold them).
+Extensions `pg_trgm`, `pgcrypto` · `uq_visit_candidate_date` (partial unique) · **`uq_visit_date_phone`** (partial unique, SCHED-Q6) · `chk_visit_inside`, `chk_visit_waiting`, `chk_visit_exited`, `chk_visit_ready`, `chk_visit_lba`, `chk_pass_state`, `chk_settings` · `idx_visit_ready_queue`, `idx_visit_late_scan`, `idx_visit_invite_problem`, `idx_candidate_name_trgm`, `idx_candidate_phone_trgm`, `idx_alert_open` · view `audit_feed` · **triggers `trg_auditlog_immutable`, `trg_visitevent_immutable`** (AUDIT-Q15). All identifiers in these statements are **double-quoted camelCase** (root §3.3 prints some unquoted; Postgres would fold them). The additions marked bold are product decisions of 2026-12-13 and need root §3.2/§3.3 to list them (see §10).
+
+**`uq_visit_date_phone` and `Visit.phoneE164`.** The phone number lives on `Candidate`, and a unique index cannot span two tables, so `Visit` carries a **denormalised** `"phoneE164" varchar(16) NULL` (E.164, `+91…`, PD-R9). Index: `CREATE UNIQUE INDEX uq_visit_date_phone ON "Visit"("visitDate","phoneE164") WHERE status NOT IN ('cancelled','rescheduled') AND "phoneE164" IS NOT NULL;` — two non-cancelled visits with the same phone on the same date cannot both exist, so parallel creates with one phone cannot both succeed (D21 holds even when the app-level check races). `scheduling` (sole writer of `Visit`) sets `phoneE164` from the candidate's normalised phone inside the create transaction, re-syncs it on every non-terminal and all non-cancelled visits of a candidate when the candidate's phone is edited (SCHED-Q7: a PATCH changes the candidate's name/phone on all of their visits), and sets it to NULL on anonymisation. A violation is classified `unique` with constraint `uq_visit_date_phone` and mapped to `DUPLICATE_VISIT` (`details.match:"phone"`).
+
+**Audit immutability (AUDIT-Q15), in every environment including test.** `trg_auditlog_immutable`: `BEFORE UPDATE OR DELETE ON "AuditLog" FOR EACH ROW EXECUTE FUNCTION audit_reject_change()` raising `audit_immutable: AuditLog is append-only` (ERRCODE `integrity_constraint_violation`). `trg_visitevent_immutable`: the same function on `"VisitEvent"` rejects every DELETE and every UPDATE except one that changes only the PII-scrubbing columns (`reason`, `data`), which the retention/anonymisation path needs (root §10.7); any change to another column is rejected. No `TRUNCATE` trigger exists, so the test harness' `resetDb()` (`TRUNCATE … RESTART IDENTITY CASCADE`) keeps working; production ops additionally revoke `TRUNCATE`/`DELETE` on these tables from the application role. Audit write routes do not exist (404, not 405). Migrations never `UPDATE`/`DELETE` audit rows; removing a trigger needs `-- DESTRUCTIVE-OK` and Legal sign-off.
 
 ### 4.5 Naming conventions
 | Object | Convention |
@@ -89,7 +93,8 @@ Extensions `pg_trgm`, `pgcrypto` · `uq_visit_candidate_date` (partial unique) �
 * `@updatedAt` is **client-side** in Prisma: raw `UPDATE`/`INSERT` on `User`, `JobRequirement`, `Candidate`, `Visit`, `Settings`, `Pass` (and any table with `updatedAt`) must still set `"updatedAt"` explicitly (R6; the root §5.2 SQL does). Inside `PassService` the value is the explicit `at` parameter, never SQL `now()`.
 * Raw `INSERT`s omit `id`: every UUID PK has a DB default `gen_random_uuid()` (R6), so `Alert`, `IdempotencyRecord`, etc. need no id in raw SQL.
 * Quote every camelCase identifier in raw SQL (`"updatedAt"`, `"visitDate"`) (R6).
-* Failed-login counters on `User` do not bump `User.version` (R12); `version` increments only on real aggregate changes.
+* Failed-login counters on `User` do not bump `User.version` (R12); `version` increments only on real aggregate changes. A save that changes nothing does **not** bump the version (PD-R5).
+* **`Visit.version` bump rules (REPORTING-Q13).** Besides every `Visit` write, the version of the **affected visits** is bumped (same transaction, set-based, raw spot #13) when (a) a `JobRequirement` field shown on visits (title, hiring manager, panel text, archive state) really changes: all visits with that `requirementId`; (b) a `Candidate` field shown on visits (name, phone, email) really changes or the candidate is anonymised: all visits with that `candidateId`. This makes the ETag change so open screens and `If-Match` writers see the edit (stale writers get 412). `updatedAt` is set explicitly in the same statement. The existing `(requirementId,visitDate)` and `(candidateId,visitDate)` indexes serve it. Past-day metric caches are invalidated by an Admin correction or anonymisation (reporting/admin; no schema change).
 
 ### 4.7 Raw SQL spots (everything else uses the Prisma client)
 | # | Spot (owner) | Why raw | Statement shape |
@@ -105,7 +110,8 @@ Extensions `pg_trgm`, `pgcrypto` · `uq_visit_candidate_date` (partial unique) �
 | 9 | Fuzzy search (`/gate/search`, `/gate/match`, `/matches`) | trigram operators / `ILIKE` on `lower(name)`, `phone` | `lower(c.name) ILIKE $q OR c.phone ILIKE $q`, ranked by `similarity()` |
 | 10 | `audit_feed` queries (audit) | view not modelled in Prisma | `$queryRaw` with keyset on `(at DESC, source, id DESC)`; `source` ∈ `audit_log\|visit_event`; `at` = `recordedAt` for visit rows; `from`/`to` are inclusive IST days (R11) |
 | 11 | Reporting aggregates (reporting) | `FILTER`, `percentile`, group by IST day | optional; must stay read-only |
-| 12 | Retention batches / housekeeping deletes (admin/jobs) | `WHERE id IN (SELECT … LIMIT 500)` | batched, idempotent predicates |
+| 12 | Retention batches / housekeeping deletes (admin/jobs) | `WHERE id IN (SELECT … LIMIT 500)` | batched, idempotent predicates (never on `AuditLog`/`VisitEvent` rows, AUDIT-Q15) |
+| 13 | `Visit.version` bump on requirement/candidate edits (scheduling) | set-based `UPDATE "Visit" SET version = version + 1, "updatedAt" = $at [, "phoneE164" = $phone] WHERE "requirementId" = $id` / `WHERE "candidateId" = $id` | REPORTING-Q13, SCHED-Q7; only when a value really changed |
 
 Raw-SQL rules: only via `Prisma.sql` tagged templates (parameterised; string concatenation of user input is lint-banned); lives in the owning module's `*.queries.ts`; never uses `CURRENT_DATE`/`now()::date` (today/“now” come from `Clock` and are bound as parameters — keeps tests deterministic and TZ-independent); SQL `now()` is allowed only for bookkeeping columns outside `PassService` (`"updatedAt"`, `recordedAt`-style defaults). `"stateChangedAt"` and every other `Pass` timestamp are bound from `PassService`'s explicit `at` parameter (R6) so tests can freeze time.
 
@@ -132,7 +138,7 @@ withPoolLock(tx, fn)                            // SELECT pg_advisory_xact_lock(
 * DB session timezone is irrelevant (no `timestamp without time zone` columns exist).
 
 ### 4.10 Error classification (`prisma-errors.ts`)
-`P2002` → `unique` (constraint from `meta.target`, includes `uq_visit_candidate_date`, `Candidate_email_key`, `Visit_qrToken_key`); SQLSTATE `23514` (raw `P2010` or unknown-request error whose message contains `chk_*`) → `check` + constraint name; `23503`/`P2003` → `fk`; `P2025` → `notfound`; `40001`/`40P01`/`P2034` → `serialization`. Services translate expected kinds into `AppError`s (`DUPLICATE_VISIT`, `CODE_TAKEN`, `USERNAME_TAKEN`, `INVALID_TRANSITION`); unexpected kinds surface as 500.
+`P2002` → `unique` (constraint from `meta.target`, includes `uq_visit_candidate_date`, `uq_visit_date_phone`, `Candidate_email_key`, `Visit_qrToken_key`); a trigger exception whose message contains `audit_immutable` → `check` kind with that name (never reachable from services; asserted by tests); SQLSTATE `23514` (raw `P2010` or unknown-request error whose message contains `chk_*`) → `check` + constraint name; `23503`/`P2003` → `fk`; `P2025` → `notfound`; `40001`/`40P01`/`P2034` → `serialization`. Services translate expected kinds into `AppError`s (`DUPLICATE_VISIT` for both `uq_visit_candidate_date` and `uq_visit_date_phone`, `CODE_TAKEN`, `USERNAME_TAKEN`, `INVALID_TRANSITION`); unexpected kinds surface as 500.
 
 ## 5. Rules
 1. `schema.prisma` equals root §3.2 (field names, types, lengths, defaults, relations, indexes, enums); a CI test diffs a normalised parse of both.
@@ -143,11 +149,13 @@ withPoolLock(tx, fn)                            // SELECT pg_advisory_xact_lock(
 6. All hand-written objects of root §3.3 exist after `migrate deploy` (verified by catalogue test); no DB object is created outside a migration.
 7. No raw SQL string concatenation; no `CURRENT_DATE`; raw inserts omit `id` (DB default, R6) but set `"updatedAt"` where Prisma would; camelCase columns are quoted.
 8. Audit-bearing JSON (`VisitEvent.data`, `AuditLog.before/after/meta`) never contains PII (S3); `PrismaService` logging never prints parameters.
-9. No cascade deletes; no hard-delete of `Visit`, `Candidate`, `VisitEvent`, `AuditLog`, `Pass`.
+9. No cascade deletes; no hard-delete of `Visit`, `Candidate`, `VisitEvent`, `AuditLog`, `Pass`. `AuditLog` rows are never updated; `VisitEvent` rows are only ever scrubbed in `reason`/`data` by anonymisation; the triggers enforce this in **every** environment including test (AUDIT-Q15).
 10. Time rule: business timestamps come from `Clock`, passed as parameters (`PassService` takes an explicit `at`, R6); DB `now()` only for bookkeeping columns outside `PassService`.
 11. `Settings` is a singleton: `id = 1` enforced by `chk_settings`; written with `updateMany where {id:1, version}`.
 12. `Pass.number` is assigned by seeds/`syncPassNumbers` only (no autoincrement); `Pass` rows are never deleted (`active=false` instead).
 13. Schema changes ship with a migration in the same PR (CI drift check, migrations spec).
+14. `Visit.phoneE164` is written only by `scheduling` together with the candidate/visit write, and is NULL on anonymisation. An anonymised `Candidate` row is **never re-identified** (ADMIN-Q14): its email/phone are NULL, so lookups by email or phone cannot match it and a later visit with the same contact creates a **new** `Candidate`; no code path writes PII back to an anonymised row.
+15. Requirement/candidate edits that really change a visit-visible value bump `Visit.version` of the affected visits in the same transaction (REPORTING-Q13, §4.6).
 
 ## 6. Dependencies
 `@prisma/client`, `prisma` (CLI), PostgreSQL 16 (`pg_trgm`, `pgcrypto`). Internal: `config/app-config` (read `DATABASE_URL`, pool log level) only. **No import of `common`** (R4: `config/app-config.ts` has no imports, `config/settings.service.ts` → `database`, `common` → `config` + `database`, `database` never imports `common`). Consumed by all modules; `common.EventBus` registers via `onCommit`.
@@ -166,7 +174,11 @@ withPoolLock(tx, fn)                            // SELECT pg_advisory_xact_lock(
 | 9 | `migrate dev` proposes dropping hand-written indexes | handled by the drift allow-list (migrations spec) |
 | 10 | Visit slot at 00:30 IST | `visitDate` is the IST date even though UTC date differs (§4.9) |
 | 11 | CHECK violation from a buggy correction | `check` kind ⇒ `CORRECTION_INVALID` (admin maps) |
-| 12 | Anonymisation vs unique email | email set to NULL ⇒ no collision; name `"Anonymised"` not unique |
+| 12 | Anonymisation vs unique email | email set to NULL ⇒ no collision; name `"Anonymised"` not unique; later same email ⇒ new `Candidate` (ADMIN-Q14) |
+| 13 | Two parallel creates, different emails, same phone, same date | `uq_visit_date_phone` ⇒ one 201, one `DUPLICATE_VISIT` (SCHED-Q6) |
+| 14 | Same phone, first visit cancelled/rescheduled, or anonymised (`phoneE164` NULL) | index excludes cancelled/rescheduled and NULLs ⇒ allowed |
+| 15 | Candidate phone edited to a number already booked that date | the re-sync UPDATE violates `uq_visit_date_phone` ⇒ whole edit rolls back, `DUPLICATE_VISIT` |
+| 16 | `UPDATE`/`DELETE` on `AuditLog` (any role, test included); non-scrub `UPDATE` or any `DELETE` on `VisitEvent` | rejected by trigger; `TRUNCATE` (test `resetDb`) is not blocked |
 
 ## 8. Acceptance criteria
 | # | Given / When / Then |
@@ -184,6 +196,9 @@ withPoolLock(tx, fn)                            // SELECT pg_advisory_xact_lock(
 | A11 | Given a unique violation on `uq_visit_candidate_date`, then `classifyPrismaError` returns `{kind:'unique', constraint:'uq_visit_candidate_date'}`. |
 | A12 | Given a schema edit without a migration, then CI drift check fails. |
 | A13 | Given a raw `INSERT` into `"Alert"`, `"IdempotencyRecord"` or `"Pass"`-family tables without an `id` column (and with `"updatedAt"` set where the model has it), then it succeeds and the id is a DB-generated UUID (R6). |
+| A15 | Given two non-cancelled visits with the same `visitDate` and `phoneE164` for different candidates, then the second fails `uq_visit_date_phone`; given the first is `cancelled`/`rescheduled` or its `phoneE164` is NULL, then it succeeds (SCHED-Q6). |
+| A16 | Given an `AuditLog` row, then `UPDATE` and `DELETE` raise `audit_immutable` (in the test database too); given a `VisitEvent`, then `DELETE` and an `UPDATE` of `type`/`occurredAt` raise, while an `UPDATE` of only `reason`/`data` succeeds; `TRUNCATE` still works (AUDIT-Q15). |
+| A17 | Given a requirement title edit (really changed) with 5 visits, then all 5 have `version` +1 in the same transaction; given an edit to the same value, then no version changes (REPORTING-Q13, PD-R5). |
 | A14 | Given `schema.prisma`, then every UUID PK uses `@default(dbgenerated("gen_random_uuid()")) @db.Uuid` and no `@default(uuid())` remains (parse test, R6). |
 
 ## 9. Out of scope
@@ -198,3 +213,6 @@ Migration workflow and CI (see `migrations/SPEC.md`) · seed data (see `seeds/SP
 6. Resolved: R6 (`PassService` methods take an explicit `at`; no SQL `now()`, so tests freeze time instead of backdating via direct UPDATE).
 7. Hand-written partial/trigram indexes are invisible to `schema.prisma`; drift is handled by an allow-list (migrations spec) — to be validated against the pinned Prisma version in the first migration PR.
 8. Resolved: L1. `PassOutcome` is a DB enum and `Visit.passOutcome` (nullable) replaces `passReturned` (an earlier line of this spec listed `PassOutcome` as API-level only).
+9. Resolved: SCHED-Q6 (unique (visit date, phone) for non-cancelled visits, built as `uq_visit_date_phone` on a denormalised `Visit.phoneE164`). **Needs root `backend/SPEC.md` §3.2** (`Visit.phoneE164 String? @db.VarChar(16)`) **and §3.3** (the index); until then `schema.prisma` cannot match root verbatim (rule 1).
+10. Resolved: AUDIT-Q15 (audit tables reject UPDATE/DELETE via trigger in every environment, test included). `VisitEvent` keeps the narrow scrub exception because anonymisation edits `reason`/`data` (root §10.7); confirm the column list against root §3.2 in the first migration PR. **Needs root §3.3** (triggers).
+11. Resolved: REPORTING-Q13 (Visit.version bump rules, §4.6) and ADMIN-Q14 (anonymised candidate rows never re-identified, rule 14). No new index is needed for either: the existing `(requirementId,visitDate)`/`(candidateId,visitDate)` indexes serve the bump, and NULL email/phone keep anonymised rows out of every lookup. `chk_settings` also tightens `passesFullAlertMinutes` to 1–240 (COORD-Q12; migrations spec; root §3.3 change).

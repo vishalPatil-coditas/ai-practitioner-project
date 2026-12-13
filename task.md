@@ -2,7 +2,7 @@
 
 Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file records **what is done**. Every new session reads this file first, and every session updates it before ending.
 
-**Last updated:** 2026-12-13 (decision 13 settled) · **Current milestone:** M0 (not started — planning complete, no code written)
+**Last updated:** 2026-12-13 (product decisions applied to plan, build items PD1–PD6 added) · **Current milestone:** M0 (not started — planning complete, no code written)
 **Next up:** `P0` (Repo, tooling, CI)
 
 ---
@@ -31,6 +31,8 @@ Companion to [plan.md](plan.md). `plan.md` says **what** each task is; this file
 | Spec edits for decisions 1–6 applied (coordination, realtime, audit, auth, users, root backend, frontend services) | [x] | 2026-12-13. A later search may still find old wording elsewhere |
 | Decision 13 (staff touch target 36 px vs N12 "≥48 px") | [x] | 2026-12-13, decided on judgment at the user's direction: N12 ("usable by non-technical staff after 10 minutes of training; large touch targets") is about the Security gate screen. Gate: ≥48 px, primary actions ≥64 px. TA/Admin desktop: 36 px, which clears WCAG 2.2 AA minimum target size (24 px). Revisit only if the product owner objects |
 | Initial git commit of `requirement.md`, specs, `plan.md`, `task.md` | [ ] | Repo has no commits yet. Done as part of `P0` |
+| Product decisions (`product-decisions.md`, accepted 2026-12-13) applied to backend `common`, `config`, `database` (+ migrations, seeds), `test` specs, `plan.md`, `task.md` | [x] | 2026-12-13. Module specs, root `backend/SPEC.md`, `requirement.md` and frontend specs are updated by other sessions |
+| Strict body validation (PD-R2: unknown body keys ⇒ 422) client-compatibility check before switch-on | [ ] | Engineering: confirm no existing client code (frontend request builders, MSW handlers, scripts) sends extra keys, fix them first, then enable. Checked during F2/F6/F10 |
 
 ---
 
@@ -113,6 +115,19 @@ F1–F4 may start once B1 and the `backend/SPEC.md` DTOs are frozen, working aga
 |---|---|---|---|---|---|---|---|
 | H1 | Release readiness (edge cases E1–E15, NFRs N1–N12, ops, retention dry run) | B20, F11 | [ ] | | | | |
 
+## Product-decision build items (from `product-decisions.md` section 3; detail in `plan.md` "Product decisions applied")
+
+Cross-cutting work added by the accepted product decisions. Each item is built inside the **Fold into** task(s); that task is not `[x]` until its PD items are. Owner = backend module/folder that implements it. Same status legend and session rules as above.
+
+| ID | Item | Fold into | Owner | Depends on | Status | Session | Done on | Commit | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| PD1 | QA staging tooling (PD-R11): `qa:run-job`, `qa:reset-job`, `qa:seed -- past-visits`, `qa:set-clock`, staging presets (idle lock 1 min, short TTL), mail fault domains `fail-temp.example.test` / `fail-perm.example.test`, signed-SNS tool; staging only, never production | B1, B2, B3, B4, B8, B11 | config, common, database/seeds, jobs, invites, test | B2 | [ ] | | | | Specified in `backend/test/SPEC.md` §4.9 |
+| PD2 | Unique index on (visit date, normalised phone) for non-cancelled visits (`Visit.phoneE164` + `uq_visit_date_phone`, SCHED-Q6) | B1, B9 | database, scheduling | B1 | [ ] | | | | Needs root `backend/SPEC.md` §3.2/§3.3 to list the column and index first |
+| PD3 | Server-side self-action block (reset, deactivate, role change ⇒ 409 `SELF_ACTION`) and session revoke on role change (USERS-Q5, AUTH-Q14) | B6, B7 | users, auth | B5 | [ ] | | | | |
+| PD4 | `auth.device_mismatch` audit row (AUTH-Q10) and masking of email/phone-like text in audit reasons (AUDIT-Q13) | B3, B5, B7 | common, audit, auth | B3, B5 | [ ] | | | | Legal confirmation pending for masking (AUDIT-Q13/Q14, O17) |
+| PD5 | `Visit.version` bump on requirement/candidate edits; past-day metric cache invalidation on correction/anonymisation (REPORTING-Q13) | B9, B17, B18 | scheduling, reporting, admin | B9 | [ ] | | | | |
+| PD6 | Audit immutability trigger (UPDATE/DELETE rejected) in all environments including test (AUDIT-Q15) | B1 | database/migrations | B1 | [ ] | | | | Fifth initial migration; `resetDb()` stays on `TRUNCATE`; needs root §3.3 listing |
+
 ---
 
 ## Milestones
@@ -148,13 +163,14 @@ Append new items here (date, task ID, what, who must decide). Move to "Resolved"
 
 | Date | Task | Issue | Status |
 |---|---|---|---|
-| — | — | None yet | — |
+| — | — | None open | — |
 
 ### Resolved
 
 | Date | Task | Issue | Resolution |
 |---|---|---|---|
-| — | — | None yet | — |
+| 2026-12-13 | F1 / F4 | `design.md` §12 uses 14 px "meta" text (13 px in chips) for column headers, hints, timestamps; `frontend/SPEC.md` §12.4 says staff text ≥16 px | Approved by the user: content stays 16 px; 14 px only for supplementary labels. `design.md` governs |
+| 2026-12-13 | F1 | PWA `theme_color` release blocker | Approved by the user: `#12263F` (neutral navy primary). Still needs the licensed logo before release |
 
 ---
 
@@ -165,3 +181,4 @@ Append one row per session. Newest at the bottom.
 | Date | Session summary | Tasks completed | Tasks in progress | Next up |
 |---|---|---|---|---|
 | 2026-12-13 | Reviewed `requirement.md` and all 38 SPEC.md files; wrote `plan.md`; ratified 17 spec-conflict decisions; applied six spec edits; created this tracker. No code written | — | — | P0 |
+| 2026-12-13 | Applied the accepted product decisions to the `common`, `config`, `database` (+ migrations, seeds) and `test` specs, `plan.md` and this tracker; added build items PD1–PD6 and the R2 strict-body client-compatibility note. No code written, nothing marked done | — | — | P0 |

@@ -1,6 +1,6 @@
 # `backend/src/database/seeds/` — Idempotent seed data (SPEC)
 
-**Status:** v1.0 · Conforms to root `backend/SPEC.md` §3, §5, §10.4 and D34. Seeds are an **entrypoint** (like `main.ts`): they run as a standalone Nest application context, so they may import `config`, `database` and the pure credential-hashing utility of `auth` without violating the layering of runtime modules.
+**Status:** v1.1 · Conforms to root `backend/SPEC.md` §3, §5, §10.4 and D34. Product decisions of 2026-12-13 applied. Seeds are an **entrypoint** (like `main.ts`): they run as a standalone Nest application context, so they may import `config`, `database` and the pure credential-hashing utility of `auth` without violating the layering of runtime modules.
 
 ## 1. Purpose
 Provide (a) the **baseline seed** every environment needs to boot and operate — `Settings` defaults (D34), the `Pass` pool, the first Admin — safe to run on every deploy, and (b) **dev/demo fixtures** (requirements, users per role, ~100 visits across statuses, alerts, unscheduled arrivals) for local development, demos and UI/e2e tests. All seeds are **idempotent**: re-running never duplicates, never overwrites Admin edits, never alters live pass state.
@@ -38,7 +38,8 @@ Provide (a) the **baseline seed** every environment needs to boot and operate �
 | `dev/seed-visits.ts` | Candidates, visits, events, passes, emails, alerts, unscheduled, import batch |
 | `dev/distribution.ts` | Declarative status distribution (§4.4) |
 | `dev/names.ts`, `dev/rng.ts` | Fixed name pools; seeded PRNG (mulberry32, seed `20261212`) |
-| `dev/reset.ts` | Removes fixture-tagged data (dev/test only) |
+| `dev/reset.ts` | `--reset`: truncates all application tables then re-runs baseline (dev/test only; row `DELETE` on audit tables is rejected by the immutability triggers, AUDIT-Q15) |
+| `qa/seed-past-visits.ts`, `qa/qa-guard.ts`, `qa/scenarios.ts` | QA staging seed `qa:seed -- past-visits` (PD-R11b, §4.4a); `qa-guard.ts` refuses unless `QA_TOOLS_ENABLED=true` and `DEPLOY_ENV≠production` |
 | `dev/invariants.ts` | Post-seed validator (I1–I6, pool, CHECK-equivalent) used by tests |
 | `*.spec.ts` | Unit tests (distribution sums, name pools, rng determinism) |
 
@@ -49,7 +50,8 @@ Provide (a) the **baseline seed** every environment needs to boot and operate �
 |---|---|
 | `npm run db:seed` | **Baseline only** (safe in production; run after every `migrate deploy`) |
 | `npm run db:seed:dev` | Baseline + dev fixtures; **refuses** when `NODE_ENV=production` |
-| flags | `--scenario=default\|passes-full\|empty-day` (default `default`) · `--date=YYYY-MM-DD` (fixture "today", default IST today) · `--now=<ISO>` (anchor instant) · `--reset` (dev/test only: delete fixture data first) |
+| `npm run qa:seed -- past-visits` | **QA staging only** (PD-R11b): additive, idempotent creation of old/past-dated visits and stale states (§4.4a). Refuses in production (`DEPLOY_ENV=production`) and when `QA_TOOLS_ENABLED` is not `true`; works on a staging DB that runs as `NODE_ENV=production`. Never part of `db:seed` or any deploy step |
+| flags | `--scenario=default\|passes-full\|empty-day` (default `default`) · `--date=YYYY-MM-DD` (fixture "today", default IST today) · `--now=<ISO>` (anchor instant) · `--reset` (dev/test only: **truncate all application tables** (not `_prisma_migrations`, not `pgboss`) and re-run the baseline before seeding; a row-level delete of fixtures is impossible because `AuditLog`/`VisitEvent` reject DELETE in every environment, AUDIT-Q15) |
 
 Exit code 0 on success, 1 on validation/guard failure. Output: one line per step with created/skipped counts.
 
@@ -69,7 +71,7 @@ Exit code 0 on success, 1 on validation/guard failure. Output: one line per step
 `SEED_ADMIN_USERNAME` `^[a-z0-9._-]{3,32}$`; `SEED_ADMIN_PASSWORD` ≥ 10 chars (D28). Never logged. In production the password is supplied by the secret store and the Admin must change it at first login.
 
 ### 4.4 Dev fixtures (all tagged for safe reset)
-Tagging: candidates `@example.test` emails, phones `+9190000NNNNN`, requirement codes `DEMO-*`, usernames from the table below. `--reset` deletes only rows reachable from tagged candidates/requirements/users and resets passes to `free`; it never touches non-tagged data.
+Tagging: candidates `@example.test` emails, phones `+9190000NNNNN` (a valid India mobile under PD-R9, unique per candidate; fixtures also set the denormalised `Visit.phoneE164`, so `uq_visit_date_phone` holds), requirement codes `DEMO-*`, usernames from the table below. `--reset` is a full application-table truncate followed by the baseline seed (dev/test only), so passes return to `free`; it is not selective.
 
 **Users** (credentials documented here on purpose — dev only; hashed with the environment's pepper, so they work only with the same `CREDENTIAL_PEPPER`):
 | username | role | credential | notes |
@@ -97,6 +99,14 @@ Tagging: candidates `@example.test` emails, phones `+9190000NNNNN`, requirement 
 
 **Invariants** (`invariants.ts`, run after seeding and in tests): I1–I6 of root §5.1; `count(in_use) ≤ N`; every `in_use` pass has a unique `currentVisitId` whose visit is `inside` with that `passNumber`; `Σ events` consistent with status; all root §3.3 CHECKs satisfied (inherent) and `uq_visit_candidate_date` respected.
 
+### 4.4a QA past-visits seed (`qa:seed -- past-visits`, PD-R11b)
+Purpose: give manual QA on staging the old data that the real day-by-day flow cannot produce quickly (reports on past days, carry-over, EOD close, retention, corrections, `VISIT_NOT_TODAY`). Flags: `--date=` (anchor "today", default IST today via `Clock`, so `qa:set-clock` is honoured) and `--now=`.
+* **Tagging:** requirement codes `QA-*`, candidates `@example.test`, phones in `+9190001NNNNN` (distinct from the dev range; valid R9 mobiles). Written through Prisma/SQL directly like dev fixtures (no events, no emails, no sockets), `AuditLog` rows `actorKind=system`, `meta:{seed:true,qa:true}`.
+* **Contents (all relative to the anchor date):** past-dated visits at −1, −2, −7, −30 days across `exited`, `no_show`, `cancelled`, `rescheduled`; a past `scheduled` never-arrived visit that **is** late and one that is **not** late (for the "never arrived" clean-up, REPORTING-Q12); **stale non-terminal states from yesterday**: `inside` (with its `in_use` pass), `stepped_out`, `arrived_waiting` with `ready` (for close-open `VISIT_NOT_TODAY` and Admin correction); a pass `blocked` since yesterday and unresolved alerts older than today (carry-over, `eod_open_items`); visits older than `Settings.retentionMonths` (terminal ones eligible for the retention run, plus one `inside` and one holding a pass that the job must **skip and list**, JOBS-Q10); one already-anonymised candidate (never re-identified, ADMIN-Q14); one expired `ImportBatch`.
+* **Idempotent:** natural keys of §4.5; running again for the same anchor date changes nothing; a later anchor adds that date's set. No `--reset` (audit rows cannot be deleted); to start clean, re-create the staging DB.
+* **Invariants:** the dev `invariants.ts` checks pass (pool ≤ N, `uq_visit_candidate_date`, `uq_visit_date_phone`, every CHECK); the seed refuses if live `in_use` passes would exceed N.
+* Never runs in production: `qa-guard.ts` checks `AppConfig.qa.enabled` and `deployEnv`, and `db:seed`/`db:seed:dev` never call it.
+
 ### 4.5 Idempotency keys
 | Entity | Natural key |
 |---|---|
@@ -113,7 +123,7 @@ Running twice for the same IST date is a no-op (zero rows changed); running on a
 ## 5. Rules
 1. `db:seed` (baseline) is safe in every environment and on every deploy; it never updates existing `Settings`, never changes an existing `Pass`, never creates a second active Admin.
 2. Baseline defaults equal D34 exactly and equal `SETTINGS_DEFAULTS` (config spec); a test asserts it.
-3. Dev fixtures refuse to run when `NODE_ENV=production`; `--reset` only when `NODE_ENV ∈ {development, test}`.
+3. Dev fixtures refuse to run when `NODE_ENV=production`; `--reset` only when `NODE_ENV ∈ {development, test}`. The QA past-visits seed runs only when `QA_TOOLS_ENABLED=true` and `DEPLOY_ENV≠production`, never in production, never from `db:seed`/deploy.
 4. All seed writes are inside one transaction per step; a failure leaves no partial entity (e.g. no visit without its events).
 5. Seeds write through Prisma/SQL directly (no `EventBus`, no email enqueueing, no realtime fan-out); fixtures set `inviteStatus` directly.
 6. Fixture rows satisfy every invariant of root §3.3/§5.1 and never exceed N passes in use.
@@ -152,7 +162,8 @@ Running twice for the same IST date is a no-op (zero rows changed); running on a
 | A7 | Given the seeded users, then `guard.ravi` logs in with PIN `135790` (all `security` users have `mustChangeCredential=false`, R12), `admin.demo` with its password, `guard.locked` gets 423, `ta.former` gets 403. |
 | A11 | Given the test harness (`runBaselineSeed` + `TEST_SETTINGS_OVERRIDES`), then `graceMinutes=0` and `officeDays=[1..7]` (R15); a plain production `db:seed` leaves grace 15 and Mon–Sat. |
 | A8 | Given `--scenario=passes-full`, then 15 visits are `inside`, `passesFree=0`, and after the `passes-full-check` job `passes_full` is raised. |
-| A9 | Given `--reset` in development, then only `DEMO-*`/`@example.test`/fixture users are removed and passes return to `free`. |
+| A9 | Given `--reset` in development, then all application tables are truncated and the baseline re-seeded (15 passes `free`), `_prisma_migrations` and `pgboss` untouched; given `NODE_ENV=production`, then it refuses. |
+| A12 | Given `qa:seed -- past-visits` on a staging DB (`QA_TOOLS_ENABLED=true`, `DEPLOY_ENV=staging`), then past-dated, stale `inside`/`stepped_out`/`arrived_waiting`, blocked-pass, beyond-retention and anonymised-candidate rows exist, invariants pass, and a second run changes nothing; given `DEPLOY_ENV=production` or the flag off, then exit 1 and no rows (PD-R11b). |
 | A10 | Given the same `--date --now --scenario`, then two runs on fresh DBs produce identical fixture data (names, slots, statuses). |
 
 ## 9. Out of scope
@@ -164,3 +175,6 @@ Production data import/migration · real candidate data · load-test data genera
 3. Seeds audit entries use existing taxonomy actions (`settings.updated`, `pass.pool_synced`, `user.created`) with `meta.seed=true` rather than a new `seed.*` action.
 4. Fixture distribution, demo credentials and scenarios are my choices (root says only "~100 visits across statuses, users per role").
 5. Seeds depend on an `auth` pure hashing function whose name/location the auth spec must expose.
+6. Resolved: PD-R11b (QA past-visits seed, §4.4a; staging only, never production). The `qa:run-job`, `qa:reset-job`, `qa:set-clock`, fault-injection and signed-SNS tools are defined in `backend/test/SPEC.md` §4.9.
+7. Resolved: AUDIT-Q15 (audit tables reject UPDATE/DELETE in every environment): dev `--reset` is now a full truncate + baseline, not a selective delete.
+8. Resolved: SCHED-Q6 (fixtures set `Visit.phoneE164`, which `uq_visit_date_phone` requires; needs root §3.2).

@@ -21,6 +21,7 @@
 - **Wire format:** lowercase `snake_case` enums; envelope `{data, meta?}` / `{error:{code,message,details?,requestId,current?}}`; REST under `/api/v1`, health under `/api/health`.
 - **Concurrency:** every mutable aggregate has `version`; edits use `If-Match` (412 on stale, 428 when absent). Pass allocation takes `pg_advisory_xact_lock(7301)` first, then a conditional UPDATE; lock order is pool lock → Visit row → Pass row.
 - **Privacy (N8):** only name/email/phone collected; no PII in logs, URLs, storage, audit `before/after`, or event `data`; retention anonymises in place (default 6 months) and keeps aggregates.
+- **Design:** every frontend task follows `frontend/design.md` (rules) and `frontend/layout.html` (visual reference); its `:root` block is copied unchanged into `styles/tokens.css` in F1. Change the design there first, never per screen.
 - **Frontend:** light theme only; gate screen targets ≥48 px (primary actions ≥64 px); mutations disabled offline with no queue/replay; `X-Requested-With: ivm` and `X-Device-Id` on every request; `fetch` only in `services/apiClient.ts`.
 - **Git:** commit with `--no-verify`, no attribution trailers (user's global CLAUDE.md overrides the harness default). One commit per task minimum.
 
@@ -36,7 +37,7 @@ The specs disagree in the places below. **Status: all 17 resolutions ratified as
 | 4 ★ | `audit` §7 lists `jobs` as importer; `jobs` §7 forbids importing `audit` | `jobs` does not import `audit`; handlers in owning modules write audit. Fix the audit spec line |
 | 5 ★ | `users` SQL uses `now()`; lockout race can extend `lockedUntil` | Pass `at` from `Clock`; add `AND (lockedUntil IS NULL OR lockedUntil <= at)` to the failure update |
 | 6 ★ | `auth` AC1 uses PIN `123456` (never issued by `users` rule 7); "Admin-assigned" vs generated | PINs are system-generated and shown once. Tests read the generated value |
-| 7 | `idleLockMinutes` in `/settings/public` and `/auth/me`, but source is env `GATE_IDLE_LOCK_MINUTES` | Source stays env; frontend reads it only from `/auth/me` and ignores `/settings/public` |
+| 7 | `idleLockMinutes` in `/settings/public` and `/auth/me`, but source is env `GATE_IDLE_LOCK_MINUTES` | Source stays env; frontend reads it only from `/auth/me` and ignores `/settings/public`. **Superseded 2026-12-13 (REALTIME-Q2, ADMIN-Q11):** removed from `/settings/public`; env-only and not Admin-editable |
 | 8 | `EMAIL_QUEUE_RETRY_LIMIT=3` vs "fails 3 times" | 3 retries = 4 attempts (invites R20); tests assert attempt counts, delays ≈30/60/120 s |
 | 9 | Gate EOD close: AC16 says `passOutcome` always, AC18/§6 say omit for `stepped_out` | Required for `inside`, forbidden for `stepped_out` (backend G-18) |
 | 10 | `QR_INVALIDATED{anonymised}` unreachable because anonymise nulls `qrToken` | Drop that case; anonymised tokens return `QR_UNKNOWN` |
@@ -47,6 +48,25 @@ The specs disagree in the places below. **Status: all 17 resolutions ratified as
 | 15 | Realtime locked-session event reaches all sessions of a user via `user:{id}` | Filter by `sessionId` in the payload |
 | 16 | Unscheduled link emits `visit.arrived` from both gate and coordination | Coordination emits it for T11/T12 (it runs the transition); gate only for T1/T2 |
 | 17 | Spec typos: enum count 15 vs 16 in database spec; `carryover` vs `kind:'carryover'`; `credentialChange` vs `mustChangeCredential` | Use 16 enums; `payload.kind='carryover'`; frontend uses `mustChangeCredential` |
+
+## Product decisions applied (2026-12-13)
+
+`product-decisions.md` (accepted by the product owner) answers all 162 QA questions and fixes twelve global rules (PD-R1 to PD-R12: order of checks, strict validation, `If-Match` format, pagination, no-change saves, rate limits, audit scope, device id, India-only phones, duration display, QA tooling, response times). The affected backend specs (`common`, `config`, `database` + `migrations` + `seeds`, `test`) are updated; where this plan and a spec disagree, the spec wins. The manual QA suites `backend/src/modules/<module>/test-cases.md` are part of the test strategy (`backend/test/SPEC.md` §4.10).
+
+**New engineering work ([build] items, section 3 of `product-decisions.md`).** Each is built inside the task named in "Fold into"; a task is not done until its PD items are. Statuses are tracked in `task.md` ("Product-decision build items").
+
+| ID | Build item | Source | Fold into | Owner (module/folder) | Status |
+|---|---|---|---|---|---|
+| PD1 | QA staging tooling: `qa:run-job`, `qa:reset-job`, `qa:seed -- past-visits`, `qa:set-clock` (`QaOffsetClock`), staging env presets (idle lock 1 min, short TTL), mail fault-injection domains `fail-temp.example.test` / `fail-perm.example.test`, signed-SNS tool; never in production | PD-R11, GATE-Q11, JOBS-Q1, ADMIN-Q9, REPORTING-Q15, REALTIME-Q10, INVITES-Q2 | B2 (env vars), B3 (clock), B1 (seed), B8 (run/reset job), B11 (fault provider, SNS tool), B4 (docs/guard test) | config, common, database/seeds, jobs, invites, test | [ ] |
+| PD2 | Unique index on (visit date, normalised phone) for non-cancelled visits: `Visit.phoneE164` + `uq_visit_date_phone`, maps to `DUPLICATE_VISIT` | SCHED-Q6 | B1, B9 | database, scheduling | [ ] |
+| PD3 | Server-side self-action block (reset, deactivate, role change on yourself ⇒ 409 `INVALID_TRANSITION{reason:"SELF_ACTION"}`); revoke the user's sessions on role change (`user.role_changed`, revoke reason `role_changed`) | USERS-Q5, AUTH-Q14 | B6, B7 | users, auth | [ ] |
+| PD4 | `auth.device_mismatch` audit row (throttled 1/min/session, request still 401); mask email/phone-like text in audit `reason` (`maskContactText`) | AUTH-Q10, AUDIT-Q13 | B3 (mask util), B5 (apply), B7 (device mismatch) | common, audit, auth | [ ] |
+| PD5 | Bump `Visit.version` on requirement/candidate edits; invalidate past-day metric cache on Admin correction or anonymisation | REPORTING-Q13 | B9 (bump), B17 (cache), B18 (invalidate on correction/anonymise) | scheduling, reporting, admin | [ ] |
+| PD6 | Audit immutability trigger (`AuditLog` UPDATE/DELETE, `VisitEvent` DELETE and non-scrub UPDATE rejected) in **every** environment including test | AUDIT-Q15 | B1 | database/migrations | [ ] |
+
+**Note, strict body validation (PD-R2):** unknown body keys now return 422. Before it is switched on, engineering must check that no existing client code (frontend `api.ts` request builders, MSW handlers, scripts) sends extra keys; fix the clients first, then enable. Frontend F2/F6/F10 carry this check.
+
+**Needs a person outside product:** Legal (staff names in audit rows after a staff user is anonymised, free-text reason masking; links to O17) and the TA lead (India-only phone numbers in the MVP, PD-R9).
 
 **Release blockers outside engineering (tracked, not coded):** O9 invite sender/branding + SPF/DKIM; O7/O17 Legal sign-off on retention and deletion requests; O10 gate device/Wi-Fi; O26 RPO/RTO sign-off; O27 build-vs-buy check; licensed `alert.mp3` and logo assets (CI release build rejects the placeholder); PWA `theme_color` hex.
 
@@ -64,7 +84,7 @@ Inputs and conditions the specs imply but no single task's headline tests cover.
 
 Every task below follows this loop; the task list names only what is task-specific.
 
-1. Read the folder `SPEC.md` (and root contract sections it cites).
+1. Read the folder `SPEC.md` (and root contract sections it cites), plus the "Product decisions applied" table: any PD item folded into your task is part of it.
 2. Write the failing tests named in the task (spec acceptance IDs in brackets); run them; confirm they fail for the right reason.
 3. Implement the listed files/interfaces minimally.
 4. Run the task's verification command; all green, plus layering lint.
@@ -129,6 +149,8 @@ Tests first:
 
 Implement schema and hand-written SQL exactly per root §3.2/§3.3; use the 16-enum list (decision 17). Dev seed uses mulberry32 seed `20261212`, ~100 visits, fixture users from the seeds spec.
 
+**Also (PD2, PD6, PD1 seed):** add `Visit.phoneE164` and `uq_visit_date_phone` (parallel same-phone creates → one wins) [DB A15]; add the audit immutability triggers as the fifth initial migration, active in test too, with `resetDb()` still working via `TRUNCATE` [DB A16]; chk_settings `passesFullAlertMinutes` 1–240; `qa:seed -- past-visits` and the `--reset` = truncate + baseline change [Seeds A9, A12]. Root `backend/SPEC.md` §3.2/§3.3 must list the column, index and triggers first.
+
 Verify: `npm run db:migrate:deploy && npm run db:seed && npm run test:int -- database`. Commit.
 
 ### Task B2: Config
@@ -138,6 +160,8 @@ Verify: `npm run db:migrate:deploy && npm run db:seed && npm run test:int -- dat
 **Interfaces — produces:** `loadConfig(env): AppConfig` (deep-frozen, `Secret<T>` redaction), `SettingsService.get()/getPublic()/invalidate()`, `SETTINGS_DEFAULTS`, `TEST_SETTINGS_OVERRIDES` (grace 0, days 1–7).
 
 Tests first: missing vars named without values [A1]; production with `COOKIE_SECURE=false` fails [A2]; `TZ=UTC` fails [A4]; `JSON.stringify(config)` redacts secrets [A6]; cache refresh on `settings.updated` and after 60 s [A7, A8]; empty Settings table fails boot with seed hint [A9]; `.env.example` ⊇ schema keys [A10]. Local `.env.example` sets `COOKIE_SECURE=false`.
+
+**Also (PD1):** `DEPLOY_ENV`, `QA_TOOLS_ENABLED`, `QA_CLOCK_FILE`, minute-granular TTL overrides honoured only with QA tools, `.env.staging-qa.example`; `QA_TOOLS_ENABLED=true` with `DEPLOY_ENV=production` fails boot; `getPublic()` has no `idleLockMinutes`; row-parse enforces `passesFullAlertMinutes` 1–240 and required `privacyNotice` [config A13, A14].
 
 Verify: `npm run test:unit -- config`. Commit.
 
@@ -149,6 +173,8 @@ Verify: `npm run test:unit -- config`. Commit.
 
 Tests first: error envelope + `X-Request-Id` [A1]; route without `@Roles/@Public` aborts boot [A2]; CSRF header/origin rejection [A4]; 412 with `error.current` and 428 [A6]; idempotency replay / 422 on hash mismatch [A7]; `todayIst` flips at 18:30Z [A9, RF2]; rolled-back tx fires no listeners [A10]; health 200 vs ready 503 [A13]; log redaction [A14]; template schema rejects unknown placeholder, `{{qrImage}}` in cancellation, missing `{{privacyNotice}}` [A16].
 
+**Also (PD-R1 to PD-R9, PD1, PD4):** order-of-checks interceptor and 404 path-id pipes, `If-Match` `"n"`/`W/"n"` only (422 otherwise), strict body / lenient query / empty body = `{}`, pagination presets 25/100 and 50/200 with NULLs last and `INVALID_CURSOR`, rate-limit buckets of PD-R6, `X-Device-Id` `^[A-Za-z0-9-]{8,64}$` ignored for TA/Admin, India-only `Phone`, `maskContactText`, `QaOffsetClock`, template placeholder tolerance (`{{ date }}`), socket ack codes in the catalogue [common A17–A23].
+
 Verify: `npm run test:unit -- common`. Commit.
 
 ### Task B4: Test harness
@@ -158,6 +184,8 @@ Verify: `npm run test:unit -- common`. Commit.
 **Interfaces — produces:** `createTestApp({clock?,overrides?})`, `FakeClock`, `FakeEmailProvider.failNext(n,kind)`, `runJob(name,payload?)`, `qrTokenOf(visitId)`, `connectLive(cookie)`, `loginAs(role)`, `expectEnvelope/expectError`, `visitInState(status, flags)`, `resetDb()` (truncate then `runBaselineSeed` + `TEST_SETTINGS_OVERRIDES`).
 
 Tests first: two runs on one container give identical results [A12]; a route missing from the route matrix fails the suite [A6]; coverage gate fails below thresholds (state machine 100%, gate/pass ≥90%, common ≥90%, overall ≥80%) [A10]. `.env.test` includes `SEED_ADMIN_*`.
+
+**Also (PD1, PD6):** `qa:*` guard test (refuses in production), audit-immutability and unique-phone suites, `request-checks` and `rate-limits` e2e suites, manual QA layer (`test-cases.md`, `backend/test/SPEC.md` §4.9–§4.10).
 
 Verify: `npm run test:int -- smoke`. Commit.
 
@@ -169,6 +197,8 @@ Verify: `npm run test:int -- smoke`. Commit.
 
 Tests first: rollback leaves no row, failed insert aborts the mutation [A1]; actor/device/IP/requestId come from context [A2]; `visit.*` actions rejected [A4]; PII key throws in test, stripped in prod [A5]; 120 rows page 50/50/20 with no gaps under concurrent inserts [A10]; IST inclusive day filter [A11]; bad cursor/limit/range → 422 [A12]; only audit writes `AuditLog` (dependency-cruiser) [A15]. Apply decisions 3 and 4.
 
+**Also (PD4, PD6):** call `maskContactText` on every free-text `reason` before the row is written; `auth.device_mismatch` is an allowed action; `AuditLog` is never updated or deleted (trigger) [test A21].
+
 Verify: `npm run test:int -- audit`. Commit.
 
 ### Task B6: Users
@@ -178,6 +208,8 @@ Verify: `npm run test:int -- audit`. Commit.
 **Interfaces — produces:** `UsersService` (`findByUsername`, `registerFailedLogin(tx,id,at)`, `registerSuccessfulLogin`, `setCredential`, `ensureSeedAdmin`, CRUD/deactivate/activate/reset/unlock), `CredentialHasher` (`hash/verify/needsRehash/dummyVerify`), `CredentialPolicy.validate(role, cred)`; endpoints `GET|POST /users`, `GET|PATCH /users/:id`, `reset-credential`, `unlock`, `deactivate`, `activate` (admin only); events `user.deactivated`, `user.credential_reset`.
 
 Tests first: Security create gives non-trivial 6-digit PIN, `mustChangeCredential=false`, credential absent from GET [A1]; TA gets 16-char credential [A2]; PATCH 428/412/200 [A5]; concurrent mutual demotions leave one admin (`LAST_ADMIN`) [A7]; repeat deactivate is a no-op [A8]; reset revokes and emits once [A11]; 5 concurrent failures → `failedAttempts=5`, version unchanged [A12]; seed twice gives one admin [A13]. Apply decisions 5 and 6.
+
+**Also (PD3):** reset, deactivate and role change on yourself ⇒ 409 `INVALID_TRANSITION{reason:"SELF_ACTION"}` (last-active-Admin protection stays); a TA ↔ Admin role change emits `user.role_changed` and revokes that user's sessions.
 
 Verify: `npm run test:int -- users`. Commit.
 
@@ -189,6 +221,8 @@ Verify: `npm run test:int -- users`. Commit.
 
 Tests first: cookie flags and sha256-only storage [A1]; five failures → 423 with `Retry-After`, attempts 4…0 [A3]; unknown-user and wrong-password shapes identical [A5]; second Security login on a device supersedes the first [A8]; idle 10 min locks [A9]; GET-only traffic still locks, POST every 9 min does not [A11]; must-change blocks other routes [A12]; deactivation revokes sessions with no `auth.logout` rows [A16]; expiry swept within 30 s [A17]; Security cannot change own PIN; stolen cookie with other device id rejected.
 
+**Also (PD3, PD4):** a device-id mismatch on a Security session is 401 `UNAUTHENTICATED`, the real session survives, and an `auth.device_mismatch` audit row is written (throttled 1/min/session); changing a credential revokes the user's **other** sessions; session revoke on role change (reason `role_changed`); honour `staffTtlMinutesOverride`/`gateTtlMinutesOverride` when present (QA only).
+
 Verify: `npm run test:int -- auth`. Commit.
 
 ### Task B8: Jobs
@@ -198,6 +232,8 @@ Verify: `npm run test:int -- auth`. Commit.
 **Interfaces — produces:** `JobsService.register(name,opts,handler)`, `enqueue(name,data,opts) → {jobId,coalesced}`, `runJob(name,data?)` (test only), `JobExecutionService.runOnce(key, jobName, fn)`, cron table (`late-check`, `passes-full-check`, `alerts-reconcile`, `daily-tick` every minute; `invites-reconcile` */5; `retention-purge` 02:00; `housekeeping` 03:00; all `Asia/Kolkata`).
 
 Tests first: boot creates queues and schedules, `/health/ready` 200, no schedules in test [A1]; scheduled name without handler fails boot [A2]; two instances → one `late-check` per slot [A8]; `daily-tick` at 19:30 enqueues one `eod-report`, none on Sunday [A9]; `runOnce` throw leaves no marker [A12]; carry-over dispatched at 09:00 not 08:59 [A15]; always-throwing handler logs final failure and dead-letters once [A21]; `runJob` throws in production [A26].
+
+**Also (PD1):** `qa:run-job -- <name>` and `qa:reset-job -- <name> <date>` (guarded, staging only); every job reads settings fresh at each run.
 
 Verify: `npm run test:int -- jobs`. Commit. **M1 reached: boot, login, health, CI green.**
 
@@ -223,6 +259,8 @@ Tests first:
 
 Candidate match is by lower-cased email only (R8). QR token: 32 random bytes base64url, 3 retries on collision, never returned in DTOs.
 
+**Also (PD2, PD5):** write `Visit.phoneE164` with every create and candidate-phone edit (NULL on anonymise); `uq_visit_date_phone` violation → `DUPLICATE_VISIT`; a real requirement or candidate edit bumps `Visit.version` of the affected visits in the same transaction (the ETag changes); an unchanged save does nothing.
+
 Verify: `npm run test:int -- scheduling`. Commit.
 
 ### Task B10: Bulk import (CSV/XLSX)
@@ -242,6 +280,8 @@ Verify: `npm run test:int -- imports`. Commit.
 **Interfaces — produces:** `InvitesService.queue/resend/list/reconcile/anonymiseEmailMessages`, `EmailProvider.send → {providerMessageId}` (errors carry `retryable`), `qr.encodePayload/parsePayload/renderPng` (`IVM1.<token>`, PNG 360×360), `POST /visits/:id/invites/resend`, `GET /visits/:id/invites`, `POST /invites/template/preview`, `POST /webhooks/ses`.
 
 Tests first: `visit.created` queues one invite with `singletonKey=email:{id}` [A1]; third-attempt success gives 4 attempts and ≈30/60/120 s delays [A8, decision 8]; permanent `MessageRejected` fails at attempt 1 [A10]; exhausted retries set `Visit.inviteStatus=failed` [A9]; ≤10 sends/s with 500 queued [A13]; SNS Delivery/Bounce/duplicate/late handling and status rank [A18–A21]; tampered body, foreign cert host, `http` cert, wrong `TopicArn` → 403, no writes [A23]; unknown message id → 200, or 503 if within 2 min [A25]; reconcile queues exactly one invite on the first run [A31]; QR PNG decodes to `IVM1.T`, HTML never shows the token [A27]; template without `{{privacyNotice}}` → 422 [A28]; **RF5:** cancel while invite queued skips the invite and sends cancellation; email corrected after hard bounce re-sends and returns to `pending`; double-click resend coalesces then 429; bounce for a non-latest message leaves visit status alone. Implement the `visit.pulled_forward` payload (`notifyCandidate`) as defined by coordination.
+
+**Also (PD1):** fault-injecting `EmailProvider` for `fail-temp.example.test` (retryable) and `fail-perm.example.test` (permanent), the QA certificate fetcher and `qa:send-sns`, all active only when `QA_TOOLS_ENABLED=true`; `SNS_VERIFY_SIGNATURE=false` skips only the RSA check.
 
 Verify: `npm run test:int -- invites` (Mailpit tag optional). Commit. **Backend half of M2 reached.**
 
@@ -334,6 +374,8 @@ Verify: `npm run test:int -- coordination`. Commit. **Backend half of M4 reached
 
 Tests first: metric formulas on the spec's worked examples (`noShowRate=0.2222`, avg wait 700 / max 1200, peak passes 2 via the sweep) [P AC7–AC10]; CSV: BOM, CRLF, formula prefix `'` except E.164, exactly one `export.*` audit row **before** the first byte, forced audit failure → 500 and zero bytes, Security 403, 7th export/min → 429 [P AC12–AC14]; EOD sections per role, blocked pass counted once (decision 11) [P AC16]; `eod-report` three runs plus forced retry → one alert, marker last, no Visit/Pass version change [P AC18]; carry-over fires after open [P AC19]; **RF5:** anonymised rows keep timestamps and counts but show "Anonymised" and are excluded from `q` search; export with `q` stores only `hasQuery`; 367-day or inverted range → 422; client abort leaves the audit row.
 
+**Also (PD5):** past-day metric caches (1 h) are invalidated by an Admin correction or anonymisation.
+
 Verify: `npm run test:int -- reporting`. Commit.
 
 ### Task B18: Admin
@@ -343,6 +385,8 @@ Verify: `npm run test:int -- reporting`. Commit.
 **Interfaces — produces:** `GET /settings/public` (all roles), `GET|PUT /admin/settings` (strict full body, `If-Match`), `GET /admin/audit`, `POST /admin/visits/:id/correct` (`transition(op='correct')`), `POST /admin/passes/:number/unblock`, `POST /admin/candidates/:id/anonymise`, `POST /admin/retention/run` (202); `AnonymisationService` orchestrating each owner's `anonymise*` (decision 14); events `settings.updated`, `visit.corrected`, `retention.completed`.
 
 Tests first: TA/Security 403 on `/admin/*`, `/settings/public` leaks no template/retention fields [A1]; settings 412/428/200 [A2]; pool shrink keeps in-use passes and audits `pass.pool_synced` [A4]; lowering N below in-use allowed, then `POOL_FULL` [A5]; correction of an earlier-day visit writes a `corrected` event [A8]; correction to `inside` with held pass → `PASS_IN_USE` [A10]; retention changes PII only and reports are identical before/after [A13]; second run changes nothing [A15]; on-request anonymise with a future `scheduled` visit → 409 `ACTIVE_VISITS` [A17]; `inviteBody` without `{{privacyNotice}}`, `officeCloseTime > endOfDayTime` rejected; **RF5:** anonymisation covers Candidate, Visit, VisitEvent notes, ContactNote, EmailMessage, UnscheduledArrival, ImportBatch.rows and audit/email logs per O17.
+
+**Also (PD5):** correction and anonymisation invalidate the past-day metric caches; `idleLockMinutes` is not Admin-editable; `privacyNotice` required (1–2000) and `passesFullAlertMinutes` 1–240.
 
 Verify: `npm run test:int -- admin`. Commit.
 
@@ -363,7 +407,7 @@ Verify: `npm run test:e2e && npm run test:contract`. Commit.
 
 ### Task F1: Foundations — styles, assets, public, types, utils
 
-**Spec:** `src/styles`, `src/assets`, `public`, `src/types`, `src/utils` SPECs. **Files:** `styles/{globals,tokens,gate}.css`, `tailwind.config.ts`, `assets/{sounds/alert.mp3,logo*.svg}`, `public/{manifest,icons,robots.txt}`, `types/{enums,api,events,index}.ts`, `utils/{time,durations,phone,csv,errorMessages,labels,cn}.ts`.
+**Spec:** `src/styles`, `src/assets`, `public`, `src/types`, `src/utils` SPECs, plus `frontend/design.md` and `frontend/layout.html` (tokens are lifted from its `:root` block). **Files:** `styles/{globals,tokens,gate}.css`, `tailwind.config.ts`, `assets/{sounds/alert.mp3,logo*.svg}`, `public/{manifest,icons,robots.txt}`, `types/{enums,api,events,index}.ts`, `utils/{time,durations,phone,csv,errorMessages,labels,cn}.ts`.
 
 **Interfaces — produces:** hand-mirrored wire types with a drift test against the 16 Prisma enums; `LiveEventMap` (include `visit.contact_noted`; add `requiresAck` to `AlertDTO`); IST formatters; `describeApiError(err)` mapping **every** `ErrorCode` including `UNAUTHENTICATED`, `SESSION_LOCKED`, `CREDENTIAL_CHANGE_REQUIRED`, `ACCOUNT_DEACTIVATED`, `ABORTED`, `UNKNOWN`; a `last4` helper for gate (it only has `phoneLast4`).
 

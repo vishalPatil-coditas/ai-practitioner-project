@@ -1,6 +1,6 @@
 # `backend/src/config/` — Typed env config & Settings access (SPEC)
 
-**Status:** v1.0 · Conforms to `backend/SPEC.md` §1.2, §3.2 (`Settings`), §10.4 · Layer **L0**.
+**Status:** v1.1 · Conforms to `backend/SPEC.md` §1.2, §3.2 (`Settings`), §10.4 · Layer **L0**. Product decisions of 2026-12-13 (`product-decisions.md`) applied.
 
 ## 1. Purpose
 Two distinct things, kept apart on purpose:
@@ -66,7 +66,11 @@ Req legend: **R** = required (no default; boot fails), **D** = default applies, 
 | `LOGIN_LOCK_MINUTES` | int 1–1440 | `15` | D | D | D |
 | `SESSION_TTL_STAFF_HOURS` | int 1–24 | `8` | D | D | D |
 | `SESSION_TTL_GATE_HOURS` | int 1–24 | `12` | D | D | D |
-| `GATE_IDLE_LOCK_MINUTES` | int 1–120 | `10` | D | D | D |
+| `GATE_IDLE_LOCK_MINUTES` | int 1–120 | `10` | D | D | D (env-only; **not** Admin-editable, ADMIN-Q11; QA staging preset sets `1`) |
+| `DEPLOY_ENV` | `local\|staging\|production` | `local` | D | D | **R** (staging runs as `NODE_ENV=production`; this tells staging from production) |
+| `QA_TOOLS_ENABLED` | bool | `false` | O | O | O; `true` ⇒ fail when `DEPLOY_ENV=production` (PD-R11: QA tooling never in production) |
+| `QA_CLOCK_FILE` | path | `.qa-clock.json` | O | — | O; only read when `QA_TOOLS_ENABLED=true` (`qa:set-clock` offset, see common §4.9) |
+| `SESSION_TTL_STAFF_MINUTES` / `SESSION_TTL_GATE_MINUTES` | int 1–1440 | unset | O | — | O; **only honoured when `QA_TOOLS_ENABLED=true`** (short TTL for QA, PD-R11c); set without it ⇒ fail; when set they override the `*_HOURS` values |
 | `EMAIL_PROVIDER` | `ses\|smtp` | `smtp` (dev/test) | D | D (`smtp`; fake provider overrides in tests) | **R** |
 | `EMAIL_FROM` | email | `noreply@ivm.local` (dev/test) | D | D | **R** |
 | `EMAIL_FROM_NAME` | string ≤ 100 | unset → `Settings.officeName` | O | O | O |
@@ -76,12 +80,14 @@ Req legend: **R** = required (no default; boot fails), **D** = default applies, 
 | `SES_CONFIGURATION_SET` | string | unset | — | — | **R** iff `ses` (bounce/complaint events flow through it) |
 | `SES_MAX_SEND_RATE` | int 1–1000 (msgs/s) | `10` | D | D | D |
 | `SNS_TOPIC_ARN` | ARN | unset | — | — | **R** iff `ses` |
-| `SNS_VERIFY_SIGNATURE` | bool | `true` | D | D (verification stays on; tests override the SNS certificate fetcher provider, R15) | D; `false` ⇒ fail |
+| `SNS_VERIFY_SIGNATURE` | bool | `true` | D | D (verification stays on; tests override the SNS certificate fetcher provider, R15) | D; **`false` ⇒ boot fails** (INVITES-Q3). Where it is `false` (development only) it skips **only** the RSA signature check; topic ARN, cert-URL host/scheme and SubscribeURL checks always run |
 | `EMAIL_QUEUE_RETRY_LIMIT` | int 0–10 | `3` | D | D | D |
 | `EMAIL_QUEUE_RETRY_DELAY_SEC` | int 1–3600 | `30` | D | `1` | D |
 | `IMPORT_MAX_ROWS` | int 1–5000 | `500` | D | D | D |
 | `IMPORT_MAX_BYTES` | int 1024–20971520 | `2097152` | D | D | D |
 | `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` | `^[a-z0-9._-]{3,32}$` / ≥ 10 chars | none | **not in `AppConfig`**; validated by the seed script's own schema (see seeds spec). Required only when no Admin exists |
+
+**QA staging preset (PD-R11c):** a documented `.env.staging-qa.example` (subset of the keys above, listed in `.env.example` test) sets `DEPLOY_ENV=staging`, `QA_TOOLS_ENABLED=true`, `GATE_IDLE_LOCK_MINUTES=1`, `SESSION_TTL_STAFF_MINUTES` and `SESSION_TTL_GATE_MINUTES` to a few minutes. All other production hard rules (§5) still apply to staging, so staging cannot weaken cookies, SNS verification or pepper rules.
 
 Under `NODE_ENV=test` the pg-boss cron is not registered (R15); tests trigger jobs through the `runJob(name)` helper. Test `Settings` use `TEST_SETTINGS_OVERRIDES` (grace 0, all 7 days office days).
 
@@ -95,7 +101,10 @@ AppConfig (deep-frozen): {
   db:   { url: Secret<string>, pgbossSchema };
   cookie: { name, secure, sameSite: 'strict' /* fixed */ };
   auth: { pepper: Secret<string>, argon2: {memoryKiB, timeCost, parallelism: 1 /* fixed */},
-          maxFailures, lockMinutes, staffTtlHours, gateTtlHours, gateIdleLockMinutes };
+          maxFailures, lockMinutes, staffTtlHours, gateTtlHours, gateIdleLockMinutes,
+          staffTtlMinutesOverride?, gateTtlMinutesOverride? /* QA only; auth uses them when present */ };
+  qa: { enabled: boolean, clockFile?: string };   // enabled ⇒ DEPLOY_ENV ≠ production
+  deployEnv: 'local'|'staging'|'production';
   email: { provider, from, fromName?, replyTo?, smtp?: {host,port},
            ses?: {region, configurationSet, maxSendRate}, sns?: {topicArn, verifySignature},
            queue: {retryLimit, retryDelaySec} };
@@ -103,21 +112,21 @@ AppConfig (deep-frozen): {
 }
 Secret<T>: toString()/toJSON() → "[REDACTED]"; .reveal(): T
 SettingsService: get(): Promise<SettingsValue>   // cached immutable snapshot incl. version
-                 getPublic(): Promise<PublicSettings>   // {graceMinutes, passTotal, officeName, officeOpenTime, officeCloseTime, officeDays, idleLockMinutes}
+                 getPublic(): Promise<PublicSettings>   // {graceMinutes, passTotal, officeName, officeOpenTime, officeCloseTime, endOfDayTime, officeDays}; NO idleLockMinutes (REALTIME-Q2: it is served only by GET /auth/me from AppConfig)
                  invalidate(): void              // called by the settings.updated listener
 SettingsValue: Settings row + derived passTotal (= passNumbers.length, N)
 ```
-Cache: loaded in `onModuleInit` (missing row or row failing the Zod row-parse ⇒ boot fails with "Settings row missing: run `db seed`"); the row-parse mirrors the strict limits of `PUT /admin/settings` (R14): pass numbers 1–9999 with ≤ 200 entries, `retentionMonths` ≤ 120, `officeCloseTime ≤ endOfDayTime`; `invalidate()` on `settings.updated`; additionally refreshed when older than **60 s** as a safety net (events are at-most-once). Reads are served from memory (jobs call it every minute). Returned objects are frozen; callers never mutate.
+Cache: loaded in `onModuleInit` (missing row or row failing the Zod row-parse ⇒ boot fails with "Settings row missing: run `db seed`"); the row-parse mirrors the strict limits of `PUT /admin/settings` (R14): pass numbers 1–9999 with ≤ 200 entries, `retentionMonths` ≤ 120, `officeCloseTime ≤ endOfDayTime`, `passesFullAlertMinutes` integer **1–240** (default 15, COORD-Q12), `privacyNotice` **required** 1–2000 chars and `reportingInstructions` optional 0–2000 (ADMIN-Q3, D26); `invalidate()` on `settings.updated`; additionally refreshed when older than **60 s** as a safety net (events are at-most-once), so the cache TTL is **≤ 60 s** (JOBS-Q4, Q13). Every job calls `SettingsService.get()` fresh at each run and keeps no settings of its own, so an end-of-day-time change takes effect within a minute. Reads are served from memory (jobs call it every minute). The MVP is single-instance. Returned objects are frozen; callers never mutate.
 
 ### 4.4 Settings vs env
 | Aspect | Env config (`AppConfig`) | `Settings` (DB singleton id = 1) |
 |---|---|---|
 | Nature | Deployment, infra, secrets, security policy | Business policy + office/template content |
 | Edited by | Ops via deploy (restart) | Admin at runtime, `PUT /admin/settings` + `If-Match`, audited (`settings.updated`) |
-| Validation | Zod at boot, fail-fast | Zod at PUT (admin; strict full body, R14: pass numbers 1–9999 and ≤ 200 entries, retention ≤ 120 months, `officeCloseTime ≤ endOfDayTime`) + DB `chk_settings` + row-parse on load |
+| Validation | Zod at boot, fail-fast | Zod at PUT (admin; strict full body, R14: pass numbers 1–9999 and ≤ 200 entries, retention ≤ 120 months, `officeCloseTime ≤ endOfDayTime`, `passesFullAlertMinutes` 1–240, `privacyNotice` required 1–2000) + DB `chk_settings` + row-parse on load |
 | Change propagation | Restart | `settings.updated` event → cache invalidation, realtime `settings.updated` |
 | Holds | lockout, session TTL, idle lock, pepper, SES rate, import limits | `passNumbers`, `graceMinutes`, `retentionMonths`, `officeDays/OpenTime/CloseTime`, `endOfDayTime`, `passesFullAlertMinutes`, office name/address, reporting instructions, privacy notice, invite/cancellation templates |
-| Exposed to clients | only `idleLockMinutes` (via `GET /settings/public` and `GET /auth/me`, R12) | `PublicSettings` subset + full for Admin |
+| Exposed to clients | only `idleLockMinutes`, and only via `GET /auth/me` (REALTIME-Q2; **not** in `GET /settings/public`, **not** Admin-editable in the MVP, ADMIN-Q11) | `PublicSettings` subset (`passTotal`, `graceMinutes`, `officeName`, open/close/EOD times, `officeDays`) + full for Admin |
 
 A value lives in **exactly one** place. There are no env overrides of Settings fields (no `GRACE_MINUTES` etc.).
 
@@ -125,14 +134,14 @@ A value lives in **exactly one** place. There are no env overrides of Settings f
 
 ## 5. Rules
 1. The app never starts with an invalid env: any failed rule prints all offending variable names (no values) and exits 1.
-2. Production hard rules: `COOKIE_SECURE=true`; `SNS_VERIFY_SIGNATURE=true`; `APP_BASE_URL`/`CORS_ORIGINS` are `https://`; `CREDENTIAL_PEPPER` ≥ 32 chars and not the example placeholder; Argon2 ≥ `m=19456,t=2`; `EMAIL_PROVIDER`, `EMAIL_FROM` set; `ses` ⇒ `SES_CONFIGURATION_SET` + `SNS_TOPIC_ARN`; `smtp` ⇒ `SMTP_HOST`.
+2. Production hard rules (these apply whenever `NODE_ENV=production`, including staging): `COOKIE_SECURE=true`; `SNS_VERIFY_SIGNATURE=true` (never `false`; INVITES-Q3); `QA_TOOLS_ENABLED=true` only if `DEPLOY_ENV≠production`; `APP_BASE_URL`/`CORS_ORIGINS` are `https://`; `CREDENTIAL_PEPPER` ≥ 32 chars and not the example placeholder; Argon2 ≥ `m=19456,t=2`; `EMAIL_PROVIDER`, `EMAIL_FROM` set; `ses` ⇒ `SES_CONFIGURATION_SET` + `SNS_TOPIC_ARN`; `smtp` ⇒ `SMTP_HOST`.
 3. `TZ` other than `Asia/Kolkata` ⇒ fail; `main.ts` sets `process.env.TZ ||= 'Asia/Kolkata'` before the first `Date` is created.
 4. `CORS_ORIGINS` never contains `*` (credentialed cookies).
 5. Secrets (`DATABASE_URL`, `CREDENTIAL_PEPPER`) are `Secret<T>`; they never appear in logs, errors, `GET /health*`, or the boot summary. The boot summary logs only non-secret values.
 6. Secrets in production come from the platform secret store (AWS Secrets Manager/SSM → env at container start); `.env*` (except `.env.example`) is git-ignored and `.dockerignore`d; no secret has a default.
 7. `.env.example` lists every variable in §4.2 with a comment and a safe placeholder; a unit test asserts `.env.example` keys ⊇ schema keys.
 8. `AppConfig` is deep-frozen; nothing mutates it at runtime.
-9. `SettingsService.get()` never hits the DB more than once per 60 s absent invalidation; after `settings.updated` the next `get()` reflects the new `version`.
+9. `SettingsService.get()` never hits the DB more than once per 60 s absent invalidation; after `settings.updated` the next `get()` reflects the new `version`; the cache TTL never exceeds 60 s and jobs read settings fresh at each run (JOBS-Q4, Q13).
 10. `SettingsService` is read-only; only `admin` writes `Settings`.
 11. Changing `CREDENTIAL_PEPPER` invalidates every stored credential (all users need an Admin reset); documented, rotation unsupported in MVP.
 
@@ -167,6 +176,8 @@ A value lives in **exactly one** place. There are no env overrides of Settings f
 | A9 | Given an empty `Settings` table, then application boot fails with the seed hint; given a seeded DB, `get().passTotal` = 15 and `graceMinutes` = 15 (D34). |
 | A10 | Given `.env.example`, then it contains every key of `env.schema.ts` (test). |
 | A11 | Given the import graph, then `config/app-config.ts` has no imports from other backend folders, `config/settings.service.ts` imports only `database`, and no file under `config/` or `database/` imports `common` (lint, R4). |
+| A13 | Given `QA_TOOLS_ENABLED=true` with `DEPLOY_ENV=production`, or `SESSION_TTL_STAFF_MINUTES` set without it, then boot fails; given the staging preset, then `gateIdleLockMinutes=1` and the TTL overrides are present; `getPublic()` has no `idleLockMinutes` key. |
+| A14 | Given a Settings row with `passesFullAlertMinutes` 0 or 241, or an empty `privacyNotice`, then the row-parse fails at boot; given an EOD-time change and 61 s of fake time, then the next job run reads the new value (ADMIN-Q3, COORD-Q12, JOBS-Q4). |
 | A12 | Given a Settings row with a pass number 10000, 201 pass numbers, `retentionMonths=121` or `officeCloseTime > endOfDayTime`, then the row-parse fails at boot (R14); `TEST_SETTINGS_OVERRIDES` yields grace 0 and 7 office days and passes the row-parse (R15). |
 
 ## 9. Out of scope
@@ -179,3 +190,8 @@ Validating/writing Settings (`admin`) · template rendering (`invites`) · secre
 4. `SETTINGS_DEFAULTS` lives in `config/` (shared by seeds, factories) — root only says seeds apply D34.
 5. `TRUST_PROXY` modelled as a hop-count integer (root gives default `1` only).
 6. Resolved: L6 (the `settings.updated` → cache-invalidate listener lives in `config/settings.service.ts`; `common`'s earlier spec text placing it in `common` is superseded).
+7. Resolved: JOBS-Q4 / JOBS-Q13 (settings cache ≤ 60 s; jobs read fresh each run; single instance).
+8. Resolved: ADMIN-Q11 / REALTIME-Q2 (`idleLockMinutes` stays env-only, 10 min per D28; served only by `GET /auth/me`; removed from `PublicSettings`).
+9. Resolved: PD-R11c (QA presets: `DEPLOY_ENV`, `QA_TOOLS_ENABLED`, `QA_CLOCK_FILE`, minute-granular TTL overrides honoured only with QA tools; staging runs as `NODE_ENV=production` and keeps every hard rule). The `auth` spec must read `staffTtlMinutesOverride`/`gateTtlMinutesOverride` when present.
+10. Resolved: INVITES-Q3 (`SNS_VERIFY_SIGNATURE=false` skips only the RSA check, refuses to boot in production).
+11. Resolved: COORD-Q12 (`passesFullAlertMinutes` 1–240, default 15) and ADMIN-Q3 (`privacyNotice` required 1–2000; `reportingInstructions` optional 0–2000). `chk_settings` mirrors the range (database spec; root §3.3 change needed).
