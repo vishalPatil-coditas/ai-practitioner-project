@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Flag, Icon, PassCounter, Sheet, StatusBadge } from '@/components/ui';
-import { useAckAlert, useAckAll, useDashboard, useNoShow, useRequirements, useSetReady, useUndoNoShow } from '@/hooks/useData';
+import { useAckAlert, useAckAll, useDashboard, useNoShow, usePullForward, usePullSuggestions, useRequirements, useSetReady, useUndoNoShow } from '@/hooks/useData';
 import { useNow } from '@/hooks/useNow';
 import { get, messageOf, post } from '@/services/apiClient';
 import { qk } from '@/services/queryKeys';
@@ -69,6 +69,10 @@ export default function DashboardPage() {
   const ready = useSetReady();
   const noShow = useNoShow();
   const undo = useUndoNoShow();
+  const pull = usePullForward();
+  const [pullFor, setPullFor] = useState<VisitDTO | null>(null);
+  const [pullTime, setPullTime] = useState("");
+  const suggestions = usePullSuggestions(pullFor?.id ?? null);
   const [undoFor, setUndoFor] = useState<string | null>(null);
   const [undoReason, setUndoReason] = useState("");
   const ack = useAckAlert();
@@ -187,7 +191,7 @@ export default function DashboardPage() {
                       {live && v.ready && <button className="btn btn-outline btn-sm" onClick={() => run(ready.mutateAsync({ id: v.id, ready: false }))}><Icon name="check" />Unmark ready</button>}
                       {live && !v.ready && <button className="btn btn-outline btn-sm" onClick={() => run(ready.mutateAsync({ id: v.id, ready: true }))}><Icon name="check" />Mark ready</button>}
                       {isToday && v.status === 'scheduled' && v.late && <>{' '}<button className="btn btn-destructive btn-sm" onClick={() => setConfirm(v)}>No-show…</button></>}
-                      {isToday && v.status === 'no_show' && <button className="btn btn-outline btn-sm" onClick={() => { setUndoFor(v.id); setUndoReason(''); }}>Undo no-show</button>}
+                      {isToday && v.status === 'no_show' && <><button className="btn btn-outline btn-sm" onClick={() => { setPullFor(v); setPullTime(istHM(Math.max(new Date(v.slotStart).getTime(), Math.ceil((now + 60_000) / 300_000) * 300_000))); }}>Pull someone forward</button>{' '}<button className="btn btn-outline btn-sm" onClick={() => { setUndoFor(v.id); setUndoReason(''); }}>Undo no-show</button></>}
                     </td>
                   </tr>
                 );
@@ -223,6 +227,20 @@ export default function DashboardPage() {
         </Sheet>
       )}
       {resolve && <ResolveSheet item={resolve} onClose={() => setResolve(null)} />}
+      {pullFor && (
+        <Sheet title="Pull someone forward" sub="Later today, same requirement, not yet arrived. Phone them first; if they agree, move them to the time below (not in the past)." onClose={() => setPullFor(null)}>
+          <div className="field"><label htmlFor="pull-time">New slot time (IST)</label><input id="pull-time" type="time" className="input" value={pullTime} onChange={(e) => setPullTime(e.target.value)} /></div>
+          {suggestions.isPending && <p className="muted">Looking for candidates…</p>}
+          {suggestions.data?.length === 0 && <p className="muted">Nobody to pull forward.</p>}
+          {suggestions.error && <div className="banner" role="alert"><Icon name="info" />{messageOf(suggestions.error)}</div>}
+          {suggestions.data?.map((s) => (
+            <div key={s.visit.id} className="row" style={{ justifyContent: 'space-between', gap: 12, padding: '8px 0' }}>
+              <div><b>{s.visit.candidate.name}</b><div className="muted meta">slot {istHM(s.visit.slotStart)}{s.visit.candidate.phone ? ` · ${s.visit.candidate.phone}` : ''}</div></div>
+              <button className="btn btn-primary btn-sm" disabled={pull.isPending || !/^\d{2}:\d{2}$/.test(pullTime)} onClick={() => { run(pull.mutateAsync({ candidate: s.visit, slotStart: `${istDate(pullFor.slotStart)}T${pullTime}:00+05:30`, replacesVisitId: pullFor.id, notify: true })); setPullFor(null); }}>Move to {pullTime}</button>
+            </div>
+          ))}
+        </Sheet>
+      )}
       {undoFor && (
         <Sheet title="Undo no-show" sub="Say why. This is recorded in the history." onClose={() => setUndoFor(null)}
           footer={<><button className="btn btn-outline" onClick={() => setUndoFor(null)}>Cancel</button>

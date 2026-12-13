@@ -50,3 +50,16 @@ export const useSaveSettings = () => useInvalidating((v: { body: object; version
 export const useCreateUser = () => useInvalidating((b: { username: string; displayName: string; role: string }) => post<{ user: UserDTO; initialCredential: string }>('/users', b), [qk.users]);
 export const useUserAction = () => useInvalidating((v: { id: string; action: 'deactivate' | 'activate' | 'unlock' | 'reset-credential' }) => post<UserDTO | { initialCredential: string }>(`/users/${v.id}/${v.action}`, {}), [qk.users]);
 export const useRenameUser = () => useInvalidating((v: { id: string; version: number; displayName: string }) => patch<UserDTO>(`/users/${v.id}`, { displayName: v.displayName }, { ifMatch: v.version }), [qk.users]);
+
+export interface PullSuggestion { visit: VisitDTO; lastContactOutcome: string | null }
+export const usePullSuggestions = (visitId: string | null) => useQuery({
+  queryKey: ['visits', visitId, 'pull-forward-suggestions'] as const,
+  queryFn: () => get<PullSuggestion[]>(`/visits/${visitId}/pull-forward-suggestions`, { query: { limit: 5 } }),
+  enabled: visitId !== null,
+});
+/** Moves `candidate` into the no-show's slot. `noShow` is replaced (it stays No-show; the candidate takes the slot). */
+export const usePullForward = () => useInvalidating(
+  (v: { candidate: VisitDTO; slotStart: string; replacesVisitId: string; notify: boolean }) => post<VisitDTO>(`/visits/${v.candidate.id}/pull-forward`,
+    { slotStart: v.slotStart, replacesVisitId: v.replacesVisitId, notifyCandidate: v.notify }, { ifMatch: v.candidate.version, idempotent: true }),
+  [...STAFF, qk.gate],
+);
