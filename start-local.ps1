@@ -23,10 +23,23 @@ $exists = & "$pgBin\psql.exe" -h localhost -U ivm -d postgres -Atc "select 1 fro
 if (-not $exists) { & "$pgBin\psql.exe" -h localhost -U ivm -d postgres -c 'create database ivm' | Out-Null }
 
 $env:DATABASE_URL = "postgresql://ivm:ivm@localhost:$port/ivm?schema=public"
-$env:CREDENTIAL_PEPPER = 'local-dev-pepper-0123456789abcdef-0123456789'
+
+# Secrets are generated once and kept in .local\ (git-ignored), never stored in the repo.
+# The pepper must stay stable or existing password hashes stop verifying, so it is reused on every run.
+function New-RandomSecret([int]$bytes) {
+  $b = New-Object byte[] $bytes
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  return (($b | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+$pepperFile = Join-Path $root '.local\pepper.txt'
+$adminFile = Join-Path $root '.local\admin-credentials.txt'
+if (-not (Test-Path $pepperFile)) { Set-Content -NoNewline -Path $pepperFile -Value (New-RandomSecret 32) }
+if (-not (Test-Path $adminFile)) { Set-Content -Path $adminFile -Value @('root', (New-RandomSecret 12)) }
+$adminLines = Get-Content $adminFile
+$env:CREDENTIAL_PEPPER = (Get-Content $pepperFile -Raw).Trim()
 $env:COOKIE_SECURE = 'false'; $env:APP_BASE_URL = 'http://localhost:5173'; $env:CORS_ORIGINS = 'http://localhost:5173'
 $env:PORT = '3000'; $env:NODE_ENV = 'development'; $env:TZ = 'Asia/Kolkata'
-$env:SEED_ADMIN_USERNAME = 'root'; $env:SEED_ADMIN_PASSWORD = 'Local-admin-passphrase-2026'
+$env:SEED_ADMIN_USERNAME = $adminLines[0]; $env:SEED_ADMIN_PASSWORD = $adminLines[1]
 
 Push-Location (Join-Path $root 'backend')
 if (-not (Test-Path node_modules)) { npm ci }
@@ -45,5 +58,6 @@ $fe = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c npx vite --port 5173 -
 
 for ($i = 0; $i -lt 40; $i++) { try { if ((Invoke-WebRequest http://localhost:3000/api/health/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch { Start-Sleep 1 } }
 Write-Host "`nIVM is running:  http://localhost:5173"
-Write-Host "Sign in as:      root / Local-admin-passphrase-2026   (Admin; create TA and Security users in Admin > Users)"
+Write-Host "Sign in as:      $($adminLines[0]) / $($adminLines[1])   (Admin; create TA and Security users in Admin > Users)"
+Write-Host "                 (saved in .local\admin-credentials.txt; stops working once you change it on first sign-in)"
 Write-Host "Stop with:       .\stop-local.ps1"
