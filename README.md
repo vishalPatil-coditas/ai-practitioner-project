@@ -1,18 +1,84 @@
 # Interview & Visitor Management (IVM)
 
+A web app that coordinates interview-day candidate visits between the Talent Acquisition (TA) team and the office gate. TA schedules candidates; Security records arrival, entry and exit; everyone sees one real-time view of the day, and the limited pool of visitor passes is enforced automatically. It tracks the **visit only** (no interview rounds, feedback or hiring outcomes), for a single office.
+
+## Roles
+
+| Role | What they do |
+|---|---|
+| **Admin** | Manages users, settings (pass limit, retention) and the audit log; handles data-removal requests. |
+| **TA** | Schedules candidates, sends invites, watches the live dashboard, handles no-shows and the next-candidate flow, runs reports. |
+| **Security** | Works the gate screen: scans the candidate QR or searches by name, then marks arrived, admitted (entry) and exited. Signs in with a 6-digit PIN. |
+
+## Tech stack
+
+- **Backend:** NestJS 10 (TypeScript), Prisma, PostgreSQL, Socket.IO for realtime, pg-boss for background jobs, AWS SES / SMTP for email.
+- **Frontend:** React 18, Vite, TanStack Query, React Router, Tailwind, Zod.
+- **Tests:** Jest (backend), Vitest and Playwright (frontend).
+
+## Project layout
+
+    backend/src/modules/   auth, users, scheduling, invites, gate, coordination,
+                           reporting, admin, audit, realtime, jobs
+    backend/src/config/    env schema and runtime settings
+    backend/src/database/  Prisma schema, migrations, seeds
+    frontend/src/features/ auth, dashboard, scheduling, gate, coordination, reports, admin
+    .github/workflows/     CI
+
+Each module and feature folder has a `SPEC.md` describing its behaviour.
+
 ## Run it locally (Windows, PowerShell)
+
 Needs Node 20+ and PostgreSQL installed (binaries only; no system database or password is used).
 
     .\start-local.ps1     # private Postgres on :54330, migrations, seed, backend :3000, frontend :5173
     .\stop-local.ps1
 
-Open http://localhost:5173 and sign in as `root` / `Local-admin-passphrase-2026` (Admin; you will be asked to change it).
-In Admin > Users create a TA and a Security user (the initial credential is shown once). Security signs in with the 6-digit PIN and lands on the gate screen.
+Then open http://localhost:5173.
 
-Emails are not sent locally (no provider configured); invites show as failed. Camera QR scanning needs Chrome/Edge over localhost or HTTPS.
+- The script seeds an Admin account. On first run the script generates a random initial password (and a random credential pepper), saves them in `.local/` (git-ignored), and prints the sign-in at the end. You are asked to change the password on first sign-in.
+- In **Admin > Users**, create a TA and a Security user (the initial credential is shown once).
+- Logs and the local database live in `.local/` (git-ignored).
+
+Environment variables are validated at startup by `backend/src/config/env.schema.ts`; see `backend/.env.example` for the full list.
+
+## Common commands
+
+Backend (`cd backend`):
+
+| Command | Purpose |
+|---|---|
+| `npm run start:dev` | Run with file watching |
+| `npm run build` / `npm run typecheck` | Compile / type-check |
+| `npm run lint` / `npm run lint:deps` | ESLint / module layering rules |
+| `npm run db:migrate:dev` | Create and apply a migration |
+| `npm run db:migrate:deploy` | Apply existing migrations |
+| `npm run db:seed` / `db:seed:dev` | Baseline seed / seed with dev data |
+| `npm run db:reset` | Reset the database |
+
+Frontend (`cd frontend`): `npm run dev`, `npm run build`, `npm run typecheck`, `npm run lint`.
 
 ## Tests
-- Backend: `cd backend; npm run test:unit` (integration/e2e need `TEST_DATABASE_ADMIN_URL`).
-- Frontend: `cd frontend; npm test`; browser flows: start the app, then `npm run test:e2e` (uses installed Chrome).
 
-See `task.md` (progress), `RELEASE_CHECKLIST.md` and `OPEN_QUESTIONS.md`.
+- Backend: `cd backend; npm run test:unit`. Integration (`test:int`) and e2e (`test:e2e`) need `TEST_DATABASE_ADMIN_URL` pointing at a Postgres you can create databases in.
+- Frontend: `cd frontend; npm test`. Browser flows: start the app, then `npm run test:e2e` (uses installed Chrome).
+
+## Documentation
+
+| File | What it holds |
+|---|---|
+| [requirement.md](requirement.md) | Requirements, tagged confirmed / recommended / assumed / open |
+| [plan.md](plan.md) | Implementation plan, task by task |
+| [task.md](task.md) | Progress tracker and session log (read first when resuming work) |
+| [product-decisions.md](product-decisions.md) | Product-owner answers to the QA open questions and global API rules |
+| [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) | Steps and sign-offs before go-live |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Items that still need people or infrastructure |
+| [DELETION_RUNBOOK.md](DELETION_RUNBOOK.md) | How to handle a candidate data-removal request (DPDP) |
+
+## Troubleshooting
+
+- **Invites show as failed locally:** no email provider is configured, so nothing is sent. This is expected.
+- **Camera QR scanning does not work:** use Chrome or Edge, over `localhost` or HTTPS.
+- **`PostgreSQL binaries not found`:** install PostgreSQL under `C:\Program Files\PostgreSQL`; the script looks there.
+- **Port already in use:** run `.\stop-local.ps1`, or check `.local\pids.txt` for leftover processes.
+- **Start from a clean database:** run `.\stop-local.ps1`, delete `.local\pgdata`, and run `.\start-local.ps1` again.
