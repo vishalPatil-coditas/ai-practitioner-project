@@ -4,24 +4,30 @@ on:
   push:
     branches: [main]
 
+# A newer push to the same branch/PR cancels the older run instead of running alongside it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   TZ: Asia/Kolkata
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a normal run is ~3 min; fail fast instead of hanging until GitHub's 6h limit
     services:
       postgres:
         image: postgres:16
         env: { POSTGRES_USER: ivm, POSTGRES_PASSWORD: ivm, POSTGRES_DB: postgres }
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ivm" --health-interval 5s --health-timeout 3s --health-retries 10
+          --health-cmd "pg_isready -U ivm -d postgres" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       DATABASE_URL: postgresql://ivm:ivm@localhost:5432/ivm?schema=public
       TEST_DATABASE_ADMIN_URL: postgresql://ivm:ivm@localhost:5432/postgres
       SHADOW_DATABASE_URL: postgresql://ivm:ivm@localhost:5432/shadow
-      CREDENTIAL_PEPPER: ci-pepper-not-secret
+      CREDENTIAL_PEPPER: ci-pepper-not-secret-0123456789abcdef # config requires >= 32 chars
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +66,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v4

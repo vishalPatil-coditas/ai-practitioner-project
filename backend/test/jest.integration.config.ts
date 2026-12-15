@@ -12,6 +12,9 @@ const config: Config = {
   maxWorkers: 1, // interim: suites share one database until B4 adds per-worker DBs
   testTimeout: 30_000,
   passWithNoTests: true,
+  // Exit once all suites finish: a leftover handle (DB pool / socket) otherwise keeps Jest alive until CI's 6h kill.
+  // globalTeardown still runs first, so the per-run database is dropped.
+  forceExit: true,
 };
 
 export default config;
