@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Dashboard feature design</title>
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer">
+  <b>IVM · Dashboard</b>
+  <nav id="viewer-nav" aria-label="Screens"></nav>
+  <small>Static design for UX review · open from disk · uses src/styles</small>
+</header>
+
+<main class="stage">
+
+<div class="intro">
+  <h1>Dashboard feature design</h1>
+  <p>Route <code>/dashboard</code>, roles TA and Admin, desktop 1440. The dashboard owns the snapshot, counters, table, filters, timers and date switching. Every TA action (Ready, No-show, notes, alerts, walk-ins) belongs to the <a href="../coordination/design.html">coordination design</a> and arrives through slots. Contract: <a href="SPEC.md">SPEC.md</a> · plan: <a href="plan.md">plan.md</a> · work items: <a href="tasks.md">tasks.md</a> · rules: <a href="../../../design.md">design.md</a> §5.</p>
+  <ul>
+    <li><span class="vt" data-k="built">Built</span> matches the app · <span class="vt" data-k="change">Change</span> built but must change as shown · <span class="vt" data-k="new">To build</span> designed here first.</li>
+    <li>Dashed outlines mark <b>slot regions</b> filled by the coordination feature.</li>
+  </ul>
+</div>
+
+<!-- ================================================================ TODAY -->
+<section class="screen" id="d-today" aria-label="Today">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Today, live</b> · <code>/dashboard?req=…&amp;status=waiting&amp;q=…&amp;panel=alerts</code> · filters move into the URL, requirement filter and "Showing x of y" added (AC 1–8, 14, 18; FDASH-9, FDASH-13)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="dashboard" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h">
+        <div><h1>Today</h1><p>Sat 12 Dec 2026 · times in IST</p></div>
+        <div class="actions">
+          <div class="row" style="gap:4px"><button class="btn btn-outline btn-icon" aria-label="Previous day"><i data-ic="chevron-left"></i></button><button class="btn btn-outline" disabled>Today</button><button class="btn btn-outline btn-icon" aria-label="Next day"><i data-ic="chevron-right"></i></button></div>
+          <div class="card" style="padding:10px 16px"><div class="pc" data-pc="15,11,1"></div></div>
+        </div>
+      </div>
+      <div class="counters">
+        <div class="tile" style="--tc:var(--status-scheduled-fg)"><span class="lbl"><i data-ic="calendar"></i>Scheduled</span><span class="val">112</span><span class="sub">&nbsp;</span></div>
+        <div class="tile" style="--tc:var(--status-waiting-fg)"><span class="lbl"><i data-ic="check"></i>Arrived</span><span class="val">64</span><span class="sub">&nbsp;</span></div>
+        <div class="tile" style="--tc:var(--status-waiting-fg)"><span class="lbl"><i data-ic="hourglass"></i>Waiting outside</span><span class="val">7</span><span class="sub">3 ready</span></div>
+        <div class="tile" style="--tc:var(--status-inside-fg)"><span class="lbl"><i data-ic="door-in"></i>Inside</span><span class="val">11</span><span class="sub">of 15 passes</span></div>
+        <div class="tile" style="--tc:var(--status-stepped_out-fg)"><span class="lbl"><i data-ic="swap"></i>Stepped out</span><span class="val">0</span><span class="sub">&nbsp;</span></div>
+        <div class="tile" style="--tc:var(--status-exited-fg)"><span class="lbl"><i data-ic="log-out"></i>Left</span><span class="val">46</span><span class="sub">2 left before admit</span></div>
+        <div class="tile" style="--tc:var(--flag-late-fg)"><span class="lbl"><i data-ic="user-x"></i>No-show / Late</span><span class="val">4 / 2</span><span class="sub">&nbsp;</span></div>
+      </div>
+      <div class="strip" role="status" style="outline:2px dashed var(--ring);outline-offset:3px"><i data-ic="user-plus"></i><div class="grow"><b>1 unscheduled arrival needs a decision</b> · Rahul Mehta · ••••4821 · at the gate since 09:52</div><button class="btn btn-outline btn-sm">Review</button></div>
+      <div class="toolbar">
+        <div class="input-wrap"><i data-ic="search"></i><input class="input" value="sha" aria-label="Search name or phone"></div>
+        <select class="select" aria-label="Requirement"><option>All requirements</option><option selected>QA Engineer</option></select>
+        <select class="select" aria-label="Status"><option>Waiting outside</option></select>
+        <span class="muted meta">Showing 2 of 112</span>
+        <span class="spacer"></span>
+        <button class="btn btn-outline" aria-pressed="true"><i data-ic="bell"></i>Alerts panel</button>
+      </div>
+      <div class="dash-grid panel">
+        <div class="tbl-wrap"><table>
+          <caption class="sr">Today's visits</caption>
+          <thead><tr><th><button aria-sort="ascending">Slot <i data-ic="chevron-down"></i></button></th><th>Name</th><th>Requirement</th><th>Arrived</th><th>Status</th><th>Waiting</th><th>Pass</th><th><span class="sr">Actions</span></th></tr></thead>
+          <tbody>
+            <tr><td class="num"><b>10:30</b></td><td class="name">R. Iyer</td><td>QA Engineer</td><td class="num">10:21</td><td><span class="chips"><span data-sb="arrived_waiting"></span><span data-fl="ready"></span></span></td><td class="timer">12:04</td><td>—</td><td style="outline:2px dashed var(--ring);outline-offset:-4px"><button class="btn btn-outline btn-sm">Unmark ready</button></td></tr>
+            <tr class="late"><td class="num"><b>10:30</b></td><td class="name">A. Sharma</td><td>QA Engineer</td><td class="num">10:48</td><td><span class="chips"><span data-sb="arrived_waiting"></span><span data-fl="late"></span></span></td><td class="timer">03:12</td><td>—</td><td style="outline:2px dashed var(--ring);outline-offset:-4px"><button class="btn btn-outline btn-sm">Mark ready</button></td></tr>
+          </tbody>
+        </table></div>
+        <aside class="card" aria-label="Alerts" style="outline:2px dashed var(--ring);outline-offset:3px">
+          <div class="card-h"><h3>Alerts <span class="count">3</span></h3><button class="btn btn-outline btn-sm">Acknowledge all</button></div>
+          <div class="card-b" style="padding:8px 0 0">
+            <div class="alert-item"><span class="sev critical"><i data-ic="ticket"></i></span><div style="flex:1"><div class="t">All 15 passes in use</div><div class="m">For 15 min · 3 Ready and waiting · 10:36</div></div><button class="btn btn-outline btn-sm">Acknowledge</button></div>
+            <div class="alert-item"><span class="sev warning"><i data-ic="clock"></i></span><div style="flex:1"><div class="t">K. Das is late</div><div class="m">Slot 10:30 · Java Senior · 10:45</div></div><button class="btn btn-outline btn-sm">Acknowledge</button></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <div class="frame-notes"><ul>
+    <li>Counter identity on screen: arrived 64 = waiting 7 + inside 11 + stepped out 0 + left 46.</li>
+    <li>Running clocks show <code>mm:ss</code>; finished durations use the short form (<code>36m</code>), R10.</li>
+    <li>Search filters only from 2 characters ("s" alone filters nothing). Walk-ins are never rows; cancelled rows hide under "all".</li>
+  </ul></div>
+</section>
+
+<!-- ================================================================ DRAWER -->
+<section class="screen" id="d-drawer" aria-label="Visit details drawer">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>VisitDetailsDrawer</b> · opens from a row; <code>?focus=&lt;id&gt;</code> scrolls and pulses the row · timeline from <code>/visits/:id/events</code> · contact notes come in through the <code>renderDrawerExtras</code> slot (FDASH-7, FDASH-11)</div>
+  <div class="frame tall">
+    <div data-slot="appbar" data-active="dashboard" data-role="ta"></div>
+    <div class="page"><div class="page-h"><div><h1>Today</h1><p>Sat 12 Dec 2026 · times in IST</p></div></div><div class="counters">
+      <div class="tile"><span class="lbl">Scheduled</span><span class="val">112</span></div><div class="tile"><span class="lbl">Arrived</span><span class="val">64</span></div><div class="tile"><span class="lbl">Waiting outside</span><span class="val">7</span></div><div class="tile"><span class="lbl">Inside</span><span class="val">11</span></div><div class="tile"><span class="lbl">Stepped out</span><span class="val">0</span></div><div class="tile"><span class="lbl">Left</span><span class="val">46</span></div><div class="tile"><span class="lbl">No-show / Late</span><span class="val">4 / 2</span></div></div></div>
+    <div class="scrim"></div>
+    <aside class="sheet" role="dialog" aria-modal="true" aria-label="Visit details">
+      <div class="sheet-h"><div><h3>K. Das</h3><div class="muted meta">Java Senior Engineer · Sat 12 Dec · 10:30</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="chips"><span data-sb="scheduled" data-size="lg"></span><span data-fl="late" data-text="Late 15 min"></span></div>
+        <dl class="kv"><dt>Email</dt><dd>k.das@example.com</dd><dt>Phone</dt><dd class="num">+91 90000 12208</dd><dt>Panel</dt><dd>R. Kapoor</dd><dt>Invite</dt><dd>Delivered 11 Dec, 18:02</dd></dl>
+        <hr class="sep">
+        <div><b>Timeline</b></div>
+        <ol class="tl"><li><time>10:45</time>Flagged late (grace 15 min)</li><li><time>Fri 11 Dec</time>Invite delivered</li><li><time>Fri 11 Dec</time>Scheduled by Priya Nair</li></ol>
+        <div style="outline:2px dashed var(--ring);outline-offset:4px;padding:4px">
+          <div class="row" style="justify-content:space-between"><b>Contact notes</b><button class="btn btn-outline btn-sm"><i data-ic="phone"></i>Add note…</button></div>
+          <p class="muted meta">10:47 · Priya Nair · Running late, ETA 20 min</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================================================================ PAST DAY -->
+<section class="screen" id="d-past" aria-label="Past day">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Past day, read-only</b> · <code>/dashboard?date=2026-12-11</code> · banner, no Actions column, passes pill "—", no alerts panel, no live subscription (AC 10, 15, 17)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="dashboard" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h">
+        <div><h1>Day view</h1><p>Fri 11 Dec 2026 · times in IST · read-only</p></div>
+        <div class="actions"><div class="row" style="gap:4px"><button class="btn btn-outline btn-icon" aria-label="Previous day"><i data-ic="chevron-left"></i></button><button class="btn btn-outline">Today</button><button class="btn btn-outline btn-icon" aria-label="Next day"><i data-ic="chevron-right"></i></button></div><div class="card" style="padding:10px 16px"><b>—</b> <span class="muted">passes shown for today only</span></div></div>
+      </div>
+      <div class="alert" style="margin-bottom:12px"><i data-ic="info"></i><div><b>You are looking at a past day</b>Nothing here can be changed. Open items are closed from <a href="../reports/design.html#r-eod">End of day</a>.</div></div>
+      <div class="tbl-wrap"><table><caption class="sr">Visits on 11 Dec</caption>
+        <thead><tr><th>Slot</th><th>Name</th><th>Requirement</th><th>Arrived</th><th>Status</th><th>Waited</th><th>Pass</th></tr></thead>
+        <tbody><tr><td class="num"><b>10:00</b></td><td class="name">V. Naik</td><td>QA Engineer</td><td class="num">09:52</td><td><span data-sb="exited"></span></td><td class="num">8m</td><td>—</td></tr>
+        <tr><td class="num"><b>11:00</b></td><td class="name">T. Gupta</td><td>Data Eng</td><td>—</td><td><span class="chips"><span data-sb="no_show"></span><span data-fl="late"></span></span></td><td>—</td><td>—</td></tr></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ CONNECTION -->
+<section class="screen" id="d-connection" aria-label="Connection states">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>LiveStatusChip and banners</b> · exact copy (REALTIME-Q8) · after 3 s without the socket, poll every 3 s; on reconnect one snapshot refetch, no replayed toasts (AC 9, 23; FDASH-8)</div>
+  <div class="frame" style="padding:24px">
+    <div class="row" style="gap:12px;margin-bottom:16px"><span class="live" data-c="live"><i></i>Live</span><span class="live" data-c="reconnecting"><i></i>Reconnecting…</span><span class="live" data-c="reconnecting"><i></i>Updating every 3 s</span><span class="live" data-c="offline"><i></i>Offline</span></div>
+    <div class="banner degraded" role="status"><i data-ic="info"></i>Live updates delayed</div>
+    <div class="banner" role="alert" style="margin-top:8px"><i data-ic="signal-off"></i>Connection lost — reconnecting…</div>
+    <p class="hint" style="margin-top:12px">While offline, actions are disabled with the reason, and the page shows "Last updated 10:42:18 IST".</p>
+  </div>
+</section>
+
+<!-- ================================================================ STATES -->
+<section class="screen" id="d-states" aria-label="Loading, empty, error">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Loading, empty, error</b> · skeleton keeps the layout, counters show "—" (design.md §7)</div>
+  <div class="frame" style="padding:24px">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+      <div class="tbl-wrap"><table><caption class="sr">Loading</caption><tbody>
+        <tr><td><div style="height:14px;width:140px;background:var(--muted);border-radius:4px"></div></td><td><div style="height:24px;width:110px;background:var(--muted);border-radius:999px"></div></td></tr>
+        <tr><td><div style="height:14px;width:110px;background:var(--muted);border-radius:4px"></div></td><td><div style="height:24px;width:90px;background:var(--muted);border-radius:999px"></div></td></tr>
+      </tbody></table></div>
+      <div class="card"><div class="card-b" style="text-align:center;padding:28px"><span class="sev" style="margin:0 auto 10px;width:48px;height:48px"><i data-ic="calendar"></i></span><h3 style="font-size:var(--fs-h3)">No visits on this day</h3><p class="muted" style="margin:4px 0 14px">Schedule candidates on the Schedule page.</p><a class="btn btn-primary"><i data-ic="calendar"></i>Open Schedule</a></div></div>
+      <div class="card"><div class="card-b" style="text-align:center;padding:28px"><span class="sev critical" style="margin:0 auto 10px;width:48px;height:48px"><i data-ic="alert"></i></span><h3 style="font-size:var(--fs-h3)">Couldn't load today's visits</h3><p class="muted" style="margin:4px 0 14px">Try again.<br><span class="meta">Details: request 7f3a9c1e</span></p><button class="btn btn-outline"><i data-ic="refresh"></i>Retry</button></div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

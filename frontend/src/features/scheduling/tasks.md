@@ -30,7 +30,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FSCH-13 | Past date read-only with link to End of day; invalid `?date=` rewrites the URL | 28, 29 | — | [ ] | |
 | FSCH-14 | Cancel dialog hint "Don't enter phone numbers or emails"; Cancel absent once arrived | 6, 35 | — | [ ] | |
 | FSCH-15 | Vitest for schemas and hooks; Playwright import happy path | — | FSCH-11 | [ ] | |
+| FSCH-16 | Design review follow-ups (PR #7): date navigation, Show cancelled, invite filter chip; edit form duplicate sample, missing fields, change confirm; import stepper, dropzone, commit confirm, result panel; archive confirm; reschedule date picker | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FSCH-16`.
+Next free ID is `FSCH-17`.

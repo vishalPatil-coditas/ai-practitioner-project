@@ -230,7 +230,7 @@ Contracts and props live in `src/components/SPEC.md`; this table adds the look a
 | Loading | Skeleton with the final layout; counters show `—` until the first snapshot |
 | Empty | EmptyState with one clear next action (Add visit, Import) |
 | Request failed | ErrorState with **Retry**; inline field errors for validation; toast for background failures |
-| Stale write (412) | Dialog "This record was changed by someone else", **Reload latest** or **Cancel**; never overwrites silently |
+| Stale write (412) | Inline banner above the form: "This record was changed by someone else." with **Load latest** and **Reapply my changes** (keeps only the fields the user edited); never overwrites silently. Decided 2026-12-15 (PR #7 review): the feature specs win over the earlier dialog wording |
 | Network lost | Banner under the bar; actions disabled with the reason; lists stay visible with "Last updated HH:mm:ss IST" |
 | Reconnect | Banner clears, one snapshot refetch, no replayed toasts or sounds |
 | Idle at the gate | Lock screen after 10 min; unlock restores route and search text |

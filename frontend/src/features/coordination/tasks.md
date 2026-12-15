@@ -28,7 +28,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FCO-6 | Pull-forward: disabled reason for not-earlier slots, `INVALID_TRANSITION` toast and refetch | 20, 21 | FCO-1 | [ ] | |
 | FCO-7 | `useVisitPermissions` and Zod schemas with Vitest | 2, 15, 22 | FCO-1 | [ ] | |
 | FCO-8 | Alert titles for `pass_not_returned` and `eod_open_items` (eod vs carry-over) | 17, 23 | FCO-3 | [ ] | |
+| FCO-9 | Design review follow-ups (PR #7): all three resolve-walk-in tabs, named Turn away confirm; six spec contact outcomes; pull-forward invite checkbox, errors, success toast, outline row buttons; alerts filter, Open/History, sound toggle, empty state, aria-live | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FCO-9`.
+Next free ID is `FCO-10`.

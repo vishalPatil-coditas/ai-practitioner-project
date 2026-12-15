@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Reports feature design</title>
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer"><b>IVM · Reports</b><nav id="viewer-nav" aria-label="Screens"></nav><small>Static design for UX review · uses src/styles</small></header>
+<main class="stage">
+
+<div class="intro">
+  <h1>Reports feature design</h1>
+  <p>Routes <code>/reports</code> and <code>/reports/eod</code>. TA and Admin. History also in <code>layout.html#s-reports</code>. <a href="SPEC.md">SPEC.md</a> · <a href="plan.md">plan.md</a> · <a href="tasks.md">tasks.md</a>.</p>
+  <ul><li><span class="vt" data-k="built">Built</span> matches the app · <span class="vt" data-k="change">Change</span> must change as shown · <span class="vt" data-k="new">To build</span> designed here first.</li></ul>
+</div>
+
+<section class="screen" id="r-history" aria-label="History + metrics">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>History and metrics</b> · filters in the URL, requirement filter, sortable headers, rates one decimal, "—" for no data (AC 1–7, 18–20, 24; FREP-4..6)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="reports" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Reports</h1><p>6 Dec – 12 Dec 2026 · times in IST</p></div><div class="actions"><button class="btn btn-outline"><i data-ic="download"></i>Export visits CSV…</button><button class="btn btn-outline"><i data-ic="download"></i>Export metrics CSV…</button></div></div>
+      <div class="kbd-tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">History &amp; metrics</button><button class="tab" role="tab" aria-selected="false">End of day</button></div>
+      <div class="toolbar"><button class="btn btn-outline"><i data-ic="calendar"></i>Last 7 days<i data-ic="chevron-down"></i></button><select class="select" aria-label="Requirement"><option>All requirements</option></select><select class="select" aria-label="Status"><option>All statuses</option></select><div class="input-wrap"><i data-ic="search"></i><input class="input" placeholder="Search name" aria-label="Search"></div></div>
+      <div class="metrics">
+        <div class="tile"><span class="lbl">Scheduled</span><span class="val">742</span></div><div class="tile"><span class="lbl">No-show rate</span><span class="val">6.3%</span></div>
+        <div class="tile"><span class="lbl">Median wait</span><span class="val">11m 40s</span></div><div class="tile"><span class="lbl">Late rate</span><span class="val">—</span><span class="sub">no data</span></div>
+      </div>
+      <div class="group-h"><h2>History</h2><span class="muted">742 visits</span></div>
+      <div class="tbl-wrap"><table><caption class="sr">Visit history</caption>
+        <thead><tr><th><button aria-sort="descending">Date <i data-ic="chevron-down"></i></button></th><th>Candidate</th><th>Requirement</th><th>Status</th><th><button aria-sort="none">Waited</button></th><th>Inside</th></tr></thead><tbody>
+        <tr><td class="num">Fri 11 Dec</td><td class="name">V. Naik</td><td>QA Engineer</td><td><span data-sb="exited"></span></td><td class="num">36m</td><td class="num">1h 12m</td></tr>
+        <tr><td class="num">Thu 10 Dec</td><td class="name"><span class="muted">Anonymised</span></td><td>UI Dev</td><td><span data-sb="exited"></span></td><td class="num">&lt;1m</td><td class="num">41m</td></tr>
+      </tbody></table></div>
+      <div class="pager"><span>Page 1 of 15 · 50 per page</span><span class="row"><button class="btn btn-outline btn-sm" disabled>Previous</button><button class="btn btn-outline btn-sm">Next</button></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="r-export" aria-label="Export + detail">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Export confirmation and VisitDetailSheet</b> · every export is audited; detail shows the full phone and IST timings (AC 4, 8–10; FREP-7, FREP-8)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+    <div class="dialog" role="dialog" aria-label="Export visits" style="width:auto"><div class="sheet-b"><h3 style="font-size:var(--fs-h3)">Export 742 visits?</h3><p class="muted">The file contains candidate names and phone numbers. The export is recorded in the audit log with your name.</p></div><div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary"><i data-ic="download"></i>Export CSV</button></div></div>
+    <div class="card"><div class="card-h"><h3>V. Naik</h3></div><div class="card-b"><dl class="kv"><dt>Phone</dt><dd class="num">+91 98222 10334</dd><dt>Slot</dt><dd>Fri 11 Dec · 10:00</dd><dt>Arrived</dt><dd>09:52</dd><dt>Admitted</dt><dd>10:01 · pass #3</dd><dt>Exited</dt><dd>11:13 · pass returned</dd></dl></div></div>
+  </div></div>
+</section>
+
+<section class="screen" id="r-eod" aria-label="End of day">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>End of day</b> · <code>/reports/eod?date=</code> · carry-over first, passes de-duplicated, close-out actions (AC 11–15, 21, 27–30; FREP-9, FREP-10)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="reports" data-role="admin"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>End of day</h1><p>Sat 12 Dec 2026 · times in IST</p></div><div class="actions"><a class="btn btn-outline"><i data-ic="download"></i>EOD CSV…</a></div></div>
+      <div class="alert warning" style="margin-bottom:12px"><i data-ic="moon"></i><div><b>Carried over: 2 open items from earlier days</b>Close these first.</div></div>
+      <div class="group-h"><h2>Carried over</h2><span class="count">2</span></div>
+      <div class="tbl-wrap"><table><caption class="sr">Carried over</caption><tbody>
+        <tr><td class="num">Thu 10 Dec</td><td class="name">L. Jain</td><td><span data-sb="scheduled"></span></td><td><button class="btn btn-outline btn-sm">Cancel visit…</button></td></tr>
+        <tr><td class="num">Fri 11 Dec</td><td class="name">Pass #8</td><td><span class="row"><span class="pk b" style="min-height:32px;width:44px;font-size:16px">8</span>Blocked · lost</span></td><td><a class="btn btn-ghost btn-sm">Unblock in Admin</a></td></tr>
+      </tbody></table></div>
+      <div class="group-h"><h2>Still inside or stepped out</h2><span class="count">1</span></div>
+      <div class="tbl-wrap"><table><caption class="sr">Open visits</caption><tbody>
+        <tr><td class="name">S. Pillai</td><td><span data-sb="inside"></span> <span class="pn">6</span></td><td class="muted">admitted 16:05</td><td><button class="btn btn-outline btn-sm">Close item…</button> <span class="muted meta">Admin only</span></td></tr>
+      </tbody></table></div>
+      <div class="group-h"><h2>Scheduled, never arrived</h2><span class="count">2</span></div>
+      <div class="tbl-wrap"><table><caption class="sr">Never arrived</caption><tbody>
+        <tr class="late"><td class="name">K. Das</td><td><span class="chips"><span data-sb="scheduled"></span><span data-fl="late"></span></span></td><td><button class="btn btn-destructive btn-sm">Mark no-show…</button></td></tr>
+        <tr><td class="name">P. Shah</td><td><span data-sb="scheduled"></span></td><td><button class="btn btn-outline btn-sm">Cancel visit…</button></td></tr>
+      </tbody></table></div>
+      <p class="hint" style="margin-top:12px">Past dates: passes section reads "Pass status is only shown for today". All lists empty: "All clear".</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

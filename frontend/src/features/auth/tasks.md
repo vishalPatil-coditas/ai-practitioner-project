@@ -28,7 +28,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FAUTH-11 | Lockout countdown on login and lock screen re-enables at zero | 4, 10 | FAUTH-5 | [ ] | Verify current behaviour first |
 | FAUTH-12 | Offline sign-out: clear local state now, send logout once back online | 23 | — | [ ] | |
 | FAUTH-13 | Vitest for guards and Zod schemas | 19, 22 | FAUTH-6..8 | [ ] | |
+| FAUTH-14 | Design review follow-ups (PR #7): move "Switch user" out of the keypad with a confirm; spec login copy; all seven reason banners incl. superseded; lock-screen offline and 429 states; show/hide toggle and spec password errors | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FAUTH-14`. Reference the SPEC acceptance number.
+Next free ID is `FAUTH-15`. Reference the SPEC acceptance number.
