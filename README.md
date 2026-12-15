@@ -75,6 +75,20 @@ Frontend (`cd frontend`): `npm run dev`, `npm run build`, `npm run typecheck`, `
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Items that still need people or infrastructure |
 | [DELETION_RUNBOOK.md](DELETION_RUNBOOK.md) | How to handle a candidate data-removal request (DPDP) |
 
+## Module and feature docs
+
+Every backend module (`backend/src/modules/<module>/`) and frontend feature (`frontend/src/features/<feature>/`) carries the same set of files, so a change starts from the requirement and ends in a reviewed PR:
+
+| File | What it holds | Where |
+|---|---|---|
+| `SPEC.md` | The contract: rules, endpoints, edge cases, acceptance criteria | every module and feature |
+| `test-cases.md` | Manual QA suite (UI and API) | backend modules; each frontend `plan.md` links the suite that covers its screens |
+| `design.html` | Static screen designs for UX review, built on the real `src/styles` CSS | frontend features |
+| `plan.md` | How it is built, rulings made, spec-versus-build gaps, how to change it | every module and feature |
+| `tasks.md` | Done and open work items with IDs, dependencies and verify command | every module and feature |
+
+The root `plan.md` and `task.md` stay the project-wide plan and ledger; module `tasks.md` files hold the detail.
+
 ## Pull request reviews
 
 Every PR fills in [.github/pull_request_template.md](.github/pull_request_template.md) and runs the reviewers that apply. They are Claude Code agents in [.claude/agents/](.claude/agents/); in a Claude Code session on the branch, ask for example "run the security-reviewer agent on this branch".
