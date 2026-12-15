@@ -75,6 +75,19 @@ Frontend (`cd frontend`): `npm run dev`, `npm run build`, `npm run typecheck`, `
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Items that still need people or infrastructure |
 | [DELETION_RUNBOOK.md](DELETION_RUNBOOK.md) | How to handle a candidate data-removal request (DPDP) |
 
+## Pull request reviews
+
+Every PR fills in [.github/pull_request_template.md](.github/pull_request_template.md) and runs the reviewers that apply. They are Claude Code agents in [.claude/agents/](.claude/agents/); in a Claude Code session on the branch, ask for example "run the security-reviewer agent on this branch".
+
+| Reviewer | Checks | Run when |
+|---|---|---|
+| [code-reviewer](.claude/agents/code-reviewer.md) | Correctness, module layering, single-writer rules, time and concurrency rules, tests | Any code change |
+| [security-reviewer](.claude/agents/security-reviewer.md) | Auth, RBAC, sessions, CSRF, injection, PII and secrets | Routes, auth, data access, logging, exports, email, sockets |
+| [ui-reviewer](.claude/agents/ui-reviewer.md) | Design system: tokens, shared components, target sizes, states, accessibility | Anything under `frontend/src` or a `design.html` |
+| [ux-reviewer](.claude/agents/ux-reviewer.md) | Flows against the feature SPEC UX rules, copy, errors, offline, confirmations | A user flow changes, or a `design.html` is added or changed (UX review before build) |
+
+Each reviewer ends with a one-line verdict; paste it into the PR's Reviews table. Work is done on a short-lived branch and merged to `main` by PR (trunk-based).
+
 ## Troubleshooting
 
 - **Invites show as failed locally:** no email provider is configured, so nothing is sent. This is expected.
