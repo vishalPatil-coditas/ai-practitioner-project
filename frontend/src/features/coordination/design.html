@@ -29,6 +29,26 @@
   </tbody></table></div></div>
 </section>
 
+<section class="screen" id="c-noshow" aria-label="No-show + undo">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Confirm no-show and Undo no-show</b> · destructive confirm names the candidate and slot, Cancel has focus; undo is a ReasonDialog, 5–500 characters (UX 4–7, AC 3, 4)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ns-t" style="width:auto">
+      <div class="sheet-b"><h3 id="ns-t" style="font-size:var(--fs-h3)">Mark K. Das as no-show?</h3><p class="muted">Java Senior · slot 10:30 · late by 25 min. Check the live view or ask Security first: they may be at the gate.</p>
+        <div class="field"><label for="nsn">Note (optional)</label><input id="nsn" class="input"><span class="hint">Don't enter phone numbers or emails.</span></div>
+        <div class="err" role="alert"><i data-ic="alert"></i>K. Das is now Waiting outside. No-show is no longer possible.</div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline" autofocus>Cancel</button><button class="btn btn-destructive">Confirm no-show</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="un-t" style="width:auto">
+      <div class="sheet-b"><h3 id="un-t" style="font-size:var(--fs-h3)">Undo no-show for T. Gupta</h3><p class="muted">The visit goes back to Scheduled. Security must still mark them arrived.</p>
+        <div class="field"><label for="unr">Reason</label><textarea id="unr" class="textarea" style="min-height:72px" aria-describedby="unh">Arr</textarea><span class="hint" id="unh">min 5 characters · 3 typed · don't enter phone numbers or emails</span></div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline">Back</button><button class="btn btn-primary" disabled aria-describedby="unh">Undo no-show</button></div>
+    </div>
+  </div>
+  <div class="frame-notes">After a successful no-show the dialog closes with a toast "K. Das marked no-show" and a "Pull someone forward" action. The red error shows only when the server rejects it because the status changed.</div></div>
+</section>
+
 <section class="screen" id="c-notes" aria-label="Contact notes">
   <div class="frame-label"><span class="vt" data-k="new">To build</span><b>ContactNoteDialog + notes list</b> · last outcome shows on the row; anonymised ⇒ "[removed]", no Add (AC 7, 19, 24; FCO-2)</div>
   <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">

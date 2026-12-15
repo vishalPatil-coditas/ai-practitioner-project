@@ -35,6 +35,28 @@
   </div>
 </section>
 
+<section class="screen" id="s-cancel" aria-label="Cancel visit">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Row menu and Cancel visit</b> · menu items depend on status; Cancel is absent once the candidate has arrived; cancelling emails the candidate and stops the QR (UX 6, 10; AC 5, 6, 35)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:260px 1fr;gap:24px;align-items:start">
+    <div class="card" role="menu" aria-label="Actions for K. Das" style="padding:6px">
+      <button class="btn btn-ghost" role="menuitem" style="width:100%;justify-content:flex-start"><i data-ic="pencil"></i>Edit…</button>
+      <button class="btn btn-ghost" role="menuitem" style="width:100%;justify-content:flex-start"><i data-ic="calendar"></i>Reschedule…</button>
+      <button class="btn btn-ghost" role="menuitem" style="width:100%;justify-content:flex-start"><i data-ic="mail"></i>Resend invite</button>
+      <hr class="sep">
+      <button class="btn btn-ghost" role="menuitem" style="width:100%;justify-content:flex-start;color:var(--destructive)"><i data-ic="ban"></i>Cancel visit…</button>
+      <p class="hint" style="padding:6px 10px">Arrived visits: no Cancel. Past days: no Edit, Reschedule or Cancel.</p>
+    </div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cv-t" style="width:auto;max-width:520px">
+      <div class="sheet-b"><h3 id="cv-t" style="font-size:var(--fs-h3)">Cancel K. Das's visit on Sat 12 Dec, 10:30?</h3><p class="muted">The candidate will receive a cancellation email and their QR code stops working.</p>
+        <div class="field"><label for="cvr">Reason (optional)</label><input id="cvr" class="input"><span class="hint">Don't enter phone numbers or emails.</span></div>
+        <div class="err" role="alert"><i data-ic="alert"></i>Candidate has already arrived. Cancel is no longer possible.</div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline" autofocus>Keep visit</button><button class="btn btn-destructive">Cancel visit</button></div>
+    </div>
+  </div>
+  <div class="frame-notes">The red error shows only when the server answers 409 because the candidate arrived meanwhile; the dialog then offers only Close.</div></div>
+</section>
+
 <section class="screen" id="s-form" aria-label="Add / edit visit">
   <div class="frame-label"><span class="vt" data-k="change">Change</span><b>VisitFormDialog</b> · duplicate check on blur (Save disabled), India phone to E.164, after-hours warning, name/phone change confirm (AC 2, 3, 21, 31, 32, 34; FSCH-7)</div>
   <div class="frame tall">
@@ -72,7 +94,7 @@
       <div class="alert" style="margin-bottom:12px"><i data-ic="info"></i><div><b>Extra columns ignored</b>"Notes 2" is not a template column.</div></div>
       <div class="metrics" style="margin-bottom:12px"><div class="tile"><span class="lbl">Rows</span><span class="val">48</span></div><div class="tile"><span class="lbl">Ready</span><span class="val">45</span></div><div class="tile"><span class="lbl">Problems</span><span class="val">3</span></div><div class="tile"><span class="lbl">Duplicates</span><span class="val">1</span></div></div>
       <div class="tbl-wrap"><table><caption class="sr">Preview</caption><thead><tr><th>Row</th><th>Candidate</th><th>Date / slot</th><th>Result</th></tr></thead><tbody>
-        <tr><td class="num">Row 2</td><td>A. Kumar</td><td class="num">12 Dec 10:00</td><td><span class="fl" data-f="ready">OK</span></td></tr>
+        <tr><td class="num">Row 2</td><td>A. Kumar</td><td class="num">12 Dec 10:00</td><td><span class="muted"><i data-ic="check"></i> Ready to import</span></td></tr>
         <tr><td class="num">Row 7</td><td>B. Singh</td><td class="num">12 Dec 25:00</td><td><span class="err"><i data-ic="alert"></i>Slot: use HH:mm (00:00–23:59)</span></td></tr>
         <tr><td class="num">Row 9</td><td>C. Rao</td><td class="num">12 Dec 11:00</td><td><span class="err"><i data-ic="alert"></i>Duplicate: already scheduled that day</span></td></tr>
       </tbody></table></div>

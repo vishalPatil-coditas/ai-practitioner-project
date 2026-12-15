@@ -53,9 +53,9 @@
           <button class="gtab" role="tab" aria-selected="false">Expected next hour <span class="count">9</span></button>
         </div>
         <div class="gate-col" role="listbox" aria-label="Ready queue">
-          <div class="grow-row" role="option" aria-selected="true"><div class="main"><div class="nm">R. Iyer <span class="fl" data-f="ready" style="margin-left:6px">Next</span></div><div class="muted">QA Engineer · slot 10:30 · ••••5502</div></div><span data-sb="arrived_waiting"></span><span class="timer">12m</span></div>
-          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm">A. Sharma</div><div class="muted">Java Senior Engineer · slot 10:45 · ••••4417</div></div><span data-sb="arrived_waiting"></span><span class="timer">6m</span></div>
-          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm">A. Sharma</div><div class="muted">Data Engineer · slot 11:00 · ••••0932</div></div><span data-sb="stepped_out"></span><span class="timer">3m</span></div>
+          <div class="grow-row" role="option" aria-selected="true"><div class="main"><div class="nm"><span class="count">1</span> R. Iyer <span class="muted meta">next</span></div><div class="muted">QA Engineer · slot 10:30 · ••••5502</div></div><span data-sb="arrived_waiting"></span><span class="timer">12m</span></div>
+          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm"><span class="count">2</span> A. Sharma</div><div class="muted">Java Senior Engineer · slot 10:45 · ••••4417</div></div><span data-sb="arrived_waiting"></span><span class="timer">6m</span></div>
+          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm"><span class="count">3</span> A. Sharma</div><div class="muted">Data Engineer · slot 11:00 · ••••0932</div></div><span data-sb="arrived_waiting"></span><span class="timer">3m</span></div>
         </div>
       </div>
       <aside class="card gate-card" aria-label="Selected candidate">
@@ -138,22 +138,36 @@
 
 <!-- ================================================================ 4. PASS PICKER -->
 <section class="screen" id="g-pass-picker" aria-label="Pass picker">
-  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>PassPickerSheet</b> · bottom sheet · free keys only are tappable (AC 5, 8)</div>
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>PassPickerSheet</b> · <b>tap a free key = admit</b> (Admit + pass number = 2 taps, no confirm step, nothing pre-selected) · free keys only are tappable (UX 10, AC 5, 8)</div>
   <div class="frame gate-ui" style="min-height:560px">
     <div class="scrim"></div>
     <div class="sheet bottom" role="dialog" aria-modal="true" aria-label="Choose pass">
       <div class="sheet-h"><div><h3>Admit R. Iyer — choose a pass</h3><div class="muted">4 of 15 passes free</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
       <div class="sheet-b">
         <div class="pass-grid">
-          <button class="pk u" disabled>1<small>in use</small></button><button class="pk u" disabled>2<small>in use</small></button><button class="pk">3</button><button class="pk sel" aria-pressed="true">4</button><button class="pk u" disabled>5<small>in use</small></button>
+          <button class="pk u" disabled>1<small>in use</small></button><button class="pk u" disabled>2<small>in use</small></button><button class="pk">3</button><button class="pk">4</button><button class="pk u" disabled>5<small>in use</small></button>
           <button class="pk u" disabled>6<small>in use</small></button><button class="pk u" disabled>7<small>in use</small></button><button class="pk b" disabled>8<small>blocked</small></button><button class="pk u" disabled>9<small>in use</small></button><button class="pk">10</button>
           <button class="pk u" disabled>11<small>in use</small></button><button class="pk u" disabled>12<small>in use</small></button><button class="pk u" disabled>13<small>in use</small></button><button class="pk">14</button><button class="pk u" disabled>15<small>in use</small></button>
         </div>
       </div>
-      <div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" data-primary>Admit with pass #4</button></div>
+      <div class="sheet-f"><button class="btn btn-outline">Cancel</button></div>
     </div>
   </div>
-  <div class="frame-notes">If another guard takes the pass first (RF1), the sheet shows "Pass #4 was just taken — choose another" and refreshes the keys; no duplicate pass is ever shown.</div>
+  <div class="frame-notes">After the tap the key shows "Admitting…" and the other keys are disabled; on success the card shows "Admitted with pass #4". If another guard took the pass first (RF1): "Pass #4 is no longer free — choose another", keys refresh; no duplicate pass is ever shown.</div>
+</section>
+
+<!-- ================================================================ LEFT BEFORE ADMIT -->
+<section class="screen" id="g-left" aria-label="Left before admit">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Confirm "Left before admit"</b> · irreversible, so tap + confirm; names the person and the effect; Cancel has focus (UX 10, E12)</div>
+  <div class="frame gate-ui" style="min-height:480px">
+    <div class="scrim"></div>
+    <div class="overlay">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="lba-t">
+        <div class="sheet-b"><h3 id="lba-t" style="font-size:var(--fs-h3)">R. Iyer left before being admitted?</h3><p class="muted">Their visit ends as "Left before admit". TA sees it on the dashboard. This cannot be undone at the gate.</p></div>
+        <div class="sheet-f"><button class="btn btn-outline" autofocus>Cancel</button><button class="btn btn-destructive" data-primary>Confirm left</button></div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ================================================================ 5. EXIT OUTCOME -->
@@ -165,7 +179,7 @@
       <div class="sheet-h"><div><h3>V. Naik is leaving</h3><div class="muted">Pass #7: was it handed back?</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
       <div class="sheet-b">
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-          <button class="btn btn-primary" data-primary><i data-ic="check"></i>Pass returned</button>
+          <button class="btn btn-outline" data-primary><i data-ic="check"></i>Pass returned</button>
           <button class="btn btn-outline" data-primary><i data-ic="alert"></i>Pass NOT returned</button>
           <button class="btn btn-outline" data-primary><i data-ic="ban"></i>Pass lost</button>
         </div>

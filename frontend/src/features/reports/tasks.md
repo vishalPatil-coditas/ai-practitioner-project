@@ -27,7 +27,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FREP-10 | EOD actions: Mark no-show (late), Cancel visit (not late or past), Close item (Admin, outcome rules) | 14, 15, 23, 27, 28 | FREP-9 | [ ] | |
 | FREP-11 | Debounced EOD invalidation on `visit.upsert` | 16 | FREP-9 | [ ] | |
 | FREP-12 | Vitest for filters and formatting; Playwright EOD close-out | — | FREP-10 | [ ] | |
+| FREP-13 | Design review follow-ups (PR #7): all nine metric cards with R10 durations and note; EOD columns (phone, slot, pass), summary bar; no-show/cancel/close dialogs; hide Close item for TA; fixed export copy; remaining states | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FREP-13`.
+Next free ID is `FREP-14`.

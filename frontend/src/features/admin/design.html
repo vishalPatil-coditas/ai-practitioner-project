@@ -94,16 +94,30 @@
       <button class="btn btn-primary" disabled>Save correction</button>
     </div></section>
     <section class="card"><div class="card-h"><h3>Anonymise a candidate</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
-      <div class="alert critical"><i data-ic="alert"></i><div><b>This cannot be undone</b>Name, email and phone are removed; visit history is kept without them.</div></div>
-      <div class="field"><label for="ar">Reason</label><input id="ar" class="input" value="Deletion request #142"></div>
-      <div class="field"><label for="aw">Type ANONYMISE to confirm</label><input id="aw" class="input" value="ANONY"></div>
-      <button class="btn btn-destructive" disabled>Anonymise</button>
+      <div class="field"><label for="af">Find candidate</label><div class="input-wrap"><i data-ic="search"></i><input id="af" class="input" value="rahul"></div><span class="hint">Name, email or phone.</span></div>
+      <label class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start"><input type="radio" name="ac" checked aria-label="Rahul Mehta"><div><div class="name">Rahul Mehta</div><div class="muted meta">••••4821 · 2 visits · last 12 Dec</div></div></label>
+      <label class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start"><input type="radio" name="ac" aria-label="Rahul Verma"><div><div class="name">Rahul Verma</div><div class="muted meta">••••9810 · 1 visit · last 3 Nov</div></div></label>
+      <button class="btn btn-destructive">Anonymise Rahul Mehta…</button>
     </div></section>
     <section class="card"><div class="card-h"><h3>Retention</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
       <p class="muted">Anonymises visits older than 6 months. Runs every night; run it now only if asked.</p>
       <div class="field"><label for="rw">Type RUN to confirm</label><input id="rw" class="input"></div>
       <button class="btn btn-outline" disabled>Run retention now</button>
     </div></section>
+  </div></div>
+</section>
+
+<section class="screen" id="ad-anonymise" aria-label="Anonymise confirm">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Anonymise: ReasonDialog naming the person</b> · irreversible; names who loses their data; reason required; Cancel has focus (UX 19, AC 15, 20)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="an-t" style="width:auto">
+      <div class="sheet-b"><h3 id="an-t" style="font-size:var(--fs-h3)">Anonymise Rahul Mehta (••••4821)?</h3>
+        <div class="alert critical"><i data-ic="alert"></i><div><b>This cannot be undone</b>Name, email and phone are removed from 2 visits. Visit history and totals are kept without them.</div></div>
+        <div class="field"><label for="anr">Reason</label><input id="anr" class="input" value="Deletion request #142" aria-describedby="anh"><span class="hint" id="anh">At least 10 characters. Don't enter phone numbers or emails.</span></div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline" autofocus>Cancel</button><button class="btn btn-destructive">Anonymise Rahul Mehta</button></div>
+    </div>
+    <div class="alert warning"><i data-ic="calendar"></i><div><b>Rahul Mehta has live or future visits</b>Anonymise is possible once those visits are finished or cancelled. (Shown when the server answers 409 ACTIVE_VISITS.)</div></div>
   </div></div>
 </section>
 

@@ -28,7 +28,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FDASH-10 | Invalid `?date=` rewrites the URL to today; no subscription on past/future dates | 10, 15, 20 | — | [ ] | |
 | FDASH-11 | `focus=<visitId>` scroll and 2 s pulse, then removed from the URL | SPEC §3 | FDASH-7 | [ ] | Used by alerts "Open visit" |
 | FDASH-12 | Vitest for `useDashboardParams`, `useVisitFilters`, `useVisitTimers` | 8, 11, 21 | FDASH-6 | [ ] | |
+| FDASH-14 | Design review follow-ups (PR #7): masked phone under names; one offline copy set (design.md wins) with disabled actions shown; selected tile, no-match, future day, rollover, chips; past-day banner text; consistent sample data; skeleton/empty classes in ui.css | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FDASH-14`.
+Next free ID is `FDASH-15`.

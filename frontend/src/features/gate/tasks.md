@@ -33,7 +33,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FGATE-16 | Chip "Updating every 3 s" when the socket drops but REST works | 25 | — | [ ] | |
 | FGATE-17 | 429 on scan/search keeps typed text and open card | 27 | — | [ ] | |
 | FGATE-18 | Real QR on a tablet; scan → arrived timing (N2) | 1 | device | [ ] | RELEASE_CHECKLIST §4 |
+| FGATE-19 | Design review follow-ups (PR #7 UX/UI): success, stepped-out, no-show, cancelled and race card states; step-out outcome sheet; back-entry entry point; walk-ins header button; move "Record unscheduled arrival" out of the card; Block dialog without default + note hint; camera, search, empty, chip states; sample data counts | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FGATE-19`.
+Next free ID is `FGATE-20`.

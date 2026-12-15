@@ -32,7 +32,8 @@ Companion to [plan.md](plan.md). Rules as in the root [task.md](../../../../task
 | FADM-15 | `RunRetentionButton` (typed word, 202 toast linking to the audit log) | 16 | FADM-5 | [ ] | |
 | FADM-16 | 429 handling keeps form values | 34 | — | [ ] | |
 | FADM-17 | Vitest for settings and template schemas; Playwright settings save and correction | — | FADM-9, FADM-13 | [ ] | |
+| FADM-18 | Design review follow-ups (PR #7): correction side-by-side with visit search; retention wording from settings; user dialogs and role warning; readable audit rows with seconds; E8 as ConfirmDialog; PIN display class; missing tabs and states | review | — | [ ] | UX/UI review of design.html, 2026-12-15 |
 
 ## Adding a task
 
-Next free ID is `FADM-18`.
+Next free ID is `FADM-19`.
