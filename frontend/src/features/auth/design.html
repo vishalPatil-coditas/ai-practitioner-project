@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Auth feature design</title>
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer">
+  <b>IVM · Auth</b>
+  <nav id="viewer-nav" aria-label="Screens"></nav>
+  <small>Static design for UX review · open from disk · uses src/styles</small>
+</header>
+
+<main class="stage">
+
+<div class="intro">
+  <h1>Auth feature design</h1>
+  <p>Login, lockout, forced and voluntary credential change, forbidden, user menu, and the gate lock screen. Contract: <a href="SPEC.md">SPEC.md</a> · plan: <a href="plan.md">plan.md</a> · work items: <a href="tasks.md">tasks.md</a> · rules: <a href="../../../design.md">design.md</a> §4.1.</p>
+  <ul>
+    <li><span class="vt" data-k="built">Built</span> matches the app · <span class="vt" data-k="change">Change</span> built but must change as shown · <span class="vt" data-k="new">To build</span> designed here first.</li>
+    <li>One form, one "Password or PIN" field, no mode toggle and no pre-login lookup. The server knows the account type.</li>
+  </ul>
+</div>
+
+<!-- ================================================================ LOGIN -->
+<section class="screen" id="a-login" aria-label="Login">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>AuthLayout</b> · <code>/login</code> · wrong secret with attempts left (AC 3, 17, 19)</div>
+  <div class="frame auth">
+    <div class="auth-bg">
+      <div class="card auth-card">
+        <div class="brand"><span class="logo">IVM</span><span>Interview &amp; Visitor Management</span></div>
+        <div class="alert critical" role="alert"><i data-ic="alert"></i><div><b>Wrong username or password/PIN</b>3 attempts left.</div></div>
+        <form class="field" style="gap:16px" onsubmit="return false">
+          <div class="field"><label for="u">Username</label><input id="u" class="input" value="priya.nair" autocomplete="username"></div>
+          <div class="field"><label for="p">Password or PIN</label><input id="p" class="input" type="password" value="••••••••••" autocomplete="current-password"><span class="hint">Security staff: your 6-digit PIN.</span></div>
+          <button class="btn btn-primary" data-primary style="width:100%">Sign in</button>
+        </form>
+        <p class="hint" style="text-align:center">Locked out? Wait 15 minutes or ask an Admin to unlock your account.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="a-lockout" aria-label="Locked out">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Login: account locked</b> · <code>ACCOUNT_LOCKED</code> with <code>retryAfterSeconds</code> · live countdown, submit re-enables at zero (AC 4; FAUTH-11)</div>
+  <div class="frame auth">
+    <div class="auth-bg">
+      <div class="card auth-card">
+        <div class="brand"><span class="logo">IVM</span><span>Interview &amp; Visitor Management</span></div>
+        <div class="alert critical" role="alert"><i data-ic="lock"></i><div><b>Account locked until 10:57 IST</b>Too many wrong attempts. Try again in <span class="num">14:32</span>, or ask an Admin to unlock it.</div></div>
+        <form class="field" style="gap:16px" onsubmit="return false">
+          <div class="field"><label for="u2">Username</label><input id="u2" class="input" value="priya.nair"></div>
+          <div class="field"><label for="p2">Password or PIN</label><input id="p2" class="input" type="password"></div>
+          <button class="btn btn-primary" data-primary style="width:100%" disabled>Sign in</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="a-reasons" aria-label="Sign-in reasons">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Login with a reason</b> · <code>/login?reason=…</code> after a session ends · one info line above the form (AC 12, 24, 25; FAUTH-9)</div>
+  <div class="frame" style="padding:24px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+      <div class="alert"><i data-ic="log-out"></i><div><b>You signed out</b>Sign in again to continue.</div></div>
+      <div class="alert warning"><i data-ic="clock"></i><div><b>Your session expired</b>Sign in again. Unsaved changes were not kept.</div></div>
+      <div class="alert critical"><i data-ic="user-x"></i><div><b>Account disabled — contact Admin</b>An Admin deactivated this account.</div></div>
+      <div class="alert warning"><i data-ic="shield"></i><div><b>Your role was changed</b>Sign in again to see your new screens.</div></div>
+      <div class="alert warning"><i data-ic="key"></i><div><b>Your password or PIN was reset</b>Use the new one an Admin gave you.</div></div>
+      <div class="alert warning"><i data-ic="alert"></i><div><b>Too many attempts. Wait a minute and try again.</b>The "attempts left" count is unchanged.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ FORCED CHANGE -->
+<section class="screen" id="a-force" aria-label="Forced change">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>ForceChangeCredential</b> · full-screen blocker rendered by <code>RequireAuth</code>, <b>no route</b> (today it is <code>/change-credential</code>) · TA/Admin only (AC 7, 16, 22; FAUTH-6)</div>
+  <div class="frame auth">
+    <div class="auth-bg">
+      <div class="card auth-card">
+        <div class="brand"><span class="logo">IVM</span><span>Set a new password</span></div>
+        <p class="muted" style="text-align:center">An Admin set a temporary password. Choose your own before you continue.</p>
+        <form class="field" style="gap:16px" onsubmit="return false">
+          <div class="field"><label for="c1">Current (temporary) password</label><input id="c1" class="input" type="password" value="••••••••••••" aria-invalid="true" aria-describedby="c1e"><div class="err" id="c1e"><i data-ic="alert"></i>That is not your current password.</div></div>
+          <div class="field"><label for="c2">New password</label><input id="c2" class="input" type="password"><span class="hint">10 to 128 characters. Spaces are allowed and kept.</span></div>
+          <div class="field"><label for="c3">Repeat new password</label><input id="c3" class="input" type="password"></div>
+          <button class="btn btn-primary" data-primary style="width:100%">Save and continue</button>
+        </form>
+        <button class="btn btn-ghost">Sign out instead</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ FORBIDDEN -->
+<section class="screen" id="a-forbidden" aria-label="Forbidden">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>ForbiddenPage</b> · rendered in place by <code>RequireRole</code> (TA opening <code>/admin/users</code>) · no admin request is sent (AC 6; FAUTH-7)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="" data-role="ta"></div>
+    <div class="page">
+      <div class="card" style="max-width:560px;margin:40px auto"><div class="card-b" style="text-align:center;padding:40px">
+        <span class="sev warning" style="margin:0 auto 12px;width:48px;height:48px"><i data-ic="shield"></i></span>
+        <h1 style="font-size:var(--fs-h3)">This page is for Admins</h1>
+        <p class="muted" style="margin:6px 0 16px">Your account (TA) cannot open it. Ask an Admin if you need a change made.</p>
+        <a class="btn btn-primary"><i data-ic="dashboard"></i>Go to Dashboard</a>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ USER MENU -->
+<section class="screen" id="a-usermenu" aria-label="User menu + change password">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>UserMenu + ChangeCredentialDialog</b> · TA/Admin only; Security has no "Change password" (AC 18, 21, 22; FAUTH-10)</div>
+  <div class="frame tall">
+    <div data-slot="appbar" data-active="dashboard" data-role="ta"></div>
+    <div class="card" style="position:absolute;right:20px;top:60px;width:240px;z-index:35;padding:6px">
+      <div style="padding:10px 12px"><b>Priya Nair</b><div class="muted meta">priya.nair · TA</div></div>
+      <hr class="sep">
+      <button class="btn btn-ghost" style="width:100%;justify-content:flex-start"><i data-ic="key"></i>Change password…</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:flex-start"><i data-ic="log-out"></i>Sign out</button>
+    </div>
+    <div class="scrim"></div>
+    <div class="overlay">
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="Change password">
+        <div class="sheet-b">
+          <h3 style="font-size:var(--fs-h3)">Change password</h3>
+          <div class="field"><label for="d1">Current password</label><input id="d1" class="input" type="password"></div>
+          <div class="field"><label for="d2">New password</label><input id="d2" class="input" type="password" value="short" aria-invalid="true" aria-describedby="d2e"><div class="err" id="d2e"><i data-ic="alert"></i>Use at least 10 characters.</div></div>
+          <div class="field"><label for="d3">Repeat new password</label><input id="d3" class="input" type="password"></div>
+          <p class="hint">Other devices will be signed out. This one stays signed in.</p>
+        </div>
+        <div class="sheet-f" style="border-radius:0 0 14px 14px"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary">Change password</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="frame-notes">On success: toast "Password changed. Other devices were signed out."</div>
+</section>
+
+<!-- ================================================================ LOCK -->
+<section class="screen" id="a-lock" aria-label="Gate lock">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>LockScreen</b> · after 10 min idle or the Lock button · page content is <code>inert</code> and gate data is removed from the DOM · moves from <code>GatePage</code> into this feature (AC 8–11, 14, 15, 26; FAUTH-5)</div>
+  <div class="frame gate-ui" style="min-height:800px">
+    <div class="lock-bg">
+      <div class="lock-card" role="dialog" aria-modal="true" aria-label="Gate locked">
+        <span class="logo" style="width:56px;height:56px;border-radius:14px"><i data-ic="lock"></i></span>
+        <div style="text-align:center"><div style="font-size:var(--fs-h2);font-weight:700">Gate locked</div><div class="muted">Ramesh K. — enter your PIN</div></div>
+        <div class="dots" aria-label="3 of 6 digits entered"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></div>
+        <div class="err" role="alert"><i data-ic="alert"></i>Wrong PIN — 3 attempts left</div>
+        <div class="keypad">
+          <button class="key">1</button><button class="key">2</button><button class="key">3</button>
+          <button class="key">4</button><button class="key">5</button><button class="key">6</button>
+          <button class="key">7</button><button class="key">8</button><button class="key">9</button>
+          <button class="key fn">Switch user</button><button class="key">0</button><button class="key fn" aria-label="Delete"><i data-ic="backspace"></i></button>
+        </div>
+        <button class="btn btn-primary" data-primary style="width:100%">Unlock</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="a-lock-locked" aria-label="Lock: locked out">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>LockScreen after the 5th wrong PIN</b> · keypad disabled with a countdown; re-enables by itself at zero (AC 10; FAUTH-11)</div>
+  <div class="frame gate-ui" style="min-height:720px">
+    <div class="lock-bg">
+      <div class="lock-card" role="dialog" aria-modal="true" aria-label="Gate locked out">
+        <span class="logo" style="width:56px;height:56px;border-radius:14px"><i data-ic="lock"></i></span>
+        <div style="text-align:center"><div style="font-size:var(--fs-h2);font-weight:700">Too many wrong PINs</div><div class="muted">Try again in <span class="num">14:59</span> (at 10:57 IST), or ask an Admin to unlock.</div></div>
+        <div class="keypad" aria-disabled="true">
+          <button class="key" disabled>1</button><button class="key" disabled>2</button><button class="key" disabled>3</button>
+          <button class="key" disabled>4</button><button class="key" disabled>5</button><button class="key" disabled>6</button>
+          <button class="key" disabled>7</button><button class="key" disabled>8</button><button class="key" disabled>9</button>
+          <button class="key fn">Switch user</button><button class="key" disabled>0</button><button class="key fn" disabled aria-label="Delete"><i data-ic="backspace"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="frame-notes">"Switch user" stays enabled so another guard can take over the tablet (E15). Signing out clears the cache; offline it clears local state at once and sends the logout when back online.</div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

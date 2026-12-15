@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Gate feature design</title>
+<!-- Real app CSS: tokens.css + ui.css via globals.css. Viewer chrome only in kit.css. -->
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer">
+  <b>IVM · Gate (Security tablet)</b>
+  <nav id="viewer-nav" aria-label="Screens"></nav>
+  <small>Static design for UX review · open from disk · uses src/styles</small>
+</header>
+
+<main class="stage">
+
+<div class="intro">
+  <h1>Gate feature design</h1>
+  <p>Route <code>/gate</code>, role Security, tablet landscape 1280×800, <code>.gate-ui</code> scope (48 px targets, 64 px primary, 72 px rows). Contract: <a href="SPEC.md">SPEC.md</a> · plan: <a href="plan.md">plan.md</a> · work items: <a href="tasks.md">tasks.md</a> · rules: <a href="../../../design.md">design.md</a>.</p>
+  <ul>
+    <li><span class="vt" data-k="built">Built</span> matches the current app. <span class="vt" data-k="change">Change</span> is built but needs the change shown. <span class="vt" data-k="new">To build</span> is designed here first and goes through UX review before code.</li>
+    <li>Every overlay stays on <code>/gate</code> (no route change), so a stray back-swipe cannot lose state.</li>
+  </ul>
+</div>
+
+<!-- ================================================================ 1. HOME -->
+<section class="screen" id="g-home" aria-label="Home">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Gate home</b> · <code>/gate</code> · Ready queue tab, Ready candidate selected · header gains <b>Passes</b> and <b>End of day</b> (FGATE-12, FGATE-13)</div>
+  <div class="frame gate-ui">
+    <div class="gate-top">
+      <div class="brand"><span class="logo">IVM</span><span>Gate</span></div>
+      <div class="who"><b>Ramesh K.</b><span class="muted meta">Security</span></div>
+      <div class="pc big" data-pc="15,11,0" data-gate style="min-width:300px;margin-left:12px"></div>
+      <div class="right">
+        <span class="live" data-c="live"><i></i>Live</span>
+        <button class="btn btn-outline"><i data-ic="ticket"></i>Passes</button>
+        <button class="btn btn-outline"><i data-ic="moon"></i>End of day</button>
+        <button class="btn btn-outline"><i data-ic="lock"></i>Lock</button>
+      </div>
+    </div>
+    <div class="gate-body">
+      <div class="gate-col">
+        <button class="scan" data-primary><i data-ic="qr"></i>Scan QR</button>
+        <div class="input-wrap gate-search"><i data-ic="search"></i><input class="input" placeholder="Search name or phone" aria-label="Search name or phone"></div>
+        <div class="gate-tabs" role="tablist" aria-label="Gate lists">
+          <button class="gtab" role="tab" aria-selected="true">Ready queue <span class="count">3</span></button>
+          <button class="gtab" role="tab" aria-selected="false">Waiting outside <span class="count">7</span></button>
+          <button class="gtab" role="tab" aria-selected="false">Inside <span class="count">11</span></button>
+          <button class="gtab" role="tab" aria-selected="false">Expected next hour <span class="count">9</span></button>
+        </div>
+        <div class="gate-col" role="listbox" aria-label="Ready queue">
+          <div class="grow-row" role="option" aria-selected="true"><div class="main"><div class="nm">R. Iyer <span class="fl" data-f="ready" style="margin-left:6px">Next</span></div><div class="muted">QA Engineer · slot 10:30 · ••••5502</div></div><span data-sb="arrived_waiting"></span><span class="timer">12m</span></div>
+          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm">A. Sharma</div><div class="muted">Java Senior Engineer · slot 10:45 · ••••4417</div></div><span data-sb="arrived_waiting"></span><span class="timer">6m</span></div>
+          <div class="grow-row" role="option" aria-selected="false"><div class="main"><div class="nm">A. Sharma</div><div class="muted">Data Engineer · slot 11:00 · ••••0932</div></div><span data-sb="stepped_out"></span><span class="timer">3m</span></div>
+        </div>
+      </div>
+      <aside class="card gate-card" aria-label="Selected candidate">
+        <div class="chips"><span data-sb="arrived_waiting" data-size="lg"></span><span data-fl="ready"></span></div>
+        <div><div class="big">R. Iyer</div><div class="muted">QA Engineer · slot 10:30 · ••••5502</div></div>
+        <dl class="kv" style="grid-template-columns:110px 1fr"><dt>Arrived</dt><dd class="num">10:21 · waiting <span class="timer">12m</span></dd><dt>Ready since</dt><dd class="num">10:30</dd></dl>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="door-in"></i>Admit — choose pass</button>
+        <button class="btn btn-outline" style="width:100%"><i data-ic="log-out"></i>Left before admit…</button>
+        <hr class="sep">
+        <button class="btn btn-outline" style="width:100%"><i data-ic="user-plus"></i>Record unscheduled arrival</button>
+        <p class="hint">The Ready queue is a recommendation: any Ready candidate may be admitted (AC 23).</p>
+      </aside>
+    </div>
+  </div>
+  <div class="frame-notes">Same names (E4): two "A. Sharma" rows are told apart by last 4 digits, requirement and slot. "Next" marks the head of the queue but is not enforced.</div>
+</section>
+
+<!-- ================================================================ 2. CARD STATES -->
+<section class="screen" id="g-card-states" aria-label="Card states">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>Result card states</b> · server <code>actions[]</code> and <code>admitBlockedReason</code> decide what shows (AC 1, 6, 7, 10)</div>
+  <div class="frame gate-ui" style="padding:20px 24px;min-height:0">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px">
+      <div class="card gate-card" style="position:static">
+        <div class="chips"><span data-sb="scheduled" data-size="lg"></span></div>
+        <div><div class="big">K. Das</div><div class="muted">Java Senior · slot 11:30 · ••••2208</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="check"></i>Mark arrived</button>
+        <p class="hint">After a scan: one tap.</p>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="chips"><span data-sb="arrived_waiting" data-size="lg"></span></div>
+        <div><div class="big">M. Rao</div><div class="muted">QA Engineer · slot 11:00 · ••••7731</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%" disabled aria-describedby="why1"><i data-ic="door-in"></i>Admit — choose pass</button>
+        <div class="blocked-reason" id="why1"><i data-ic="info"></i>Waiting for TA to mark Ready</div>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="chips"><span data-sb="arrived_waiting" data-size="lg"></span><span data-fl="ready"></span></div>
+        <div><div class="big">S. Menon</div><div class="muted">UI Developer · slot 11:15 · ••••6610</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%" disabled aria-describedby="why2"><i data-ic="door-in"></i>Admit — choose pass</button>
+        <div class="blocked-reason" id="why2"><i data-ic="ticket"></i>0 of 15 passes free</div>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="chips"><span data-sb="inside" data-size="lg"></span><span class="pn">7</span></div>
+        <div><div class="big">V. Naik</div><div class="muted">QA Engineer · inside <span class="timer">41m</span></div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="log-out"></i>Exit…</button>
+        <button class="btn btn-outline" style="width:100%"><i data-ic="swap"></i>Step out…</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 3. SCAN PROBLEMS -->
+<section class="screen" id="g-scan-problems" aria-label="Scan problems">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>ScanProblemCard variants</b> · fixed strings from design.md §8 · each offers a way forward (AC 2, 3, 17, 20, 21; FGATE-9). "QR not recognised" is built.</div>
+  <div class="frame gate-ui" style="padding:20px 24px;min-height:0">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px">
+      <div class="card gate-card" style="position:static">
+        <div class="alert warning"><i data-ic="calendar"></i><div><b>Scheduled for Mon 14 Dec</b>This QR is for another day.</div></div>
+        <div><div class="big">K. Das</div><div class="muted">Java Senior · slot 10:30</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="user-plus"></i>Record unscheduled arrival</button>
+        <p class="hint">Opens the walk-in form with the name filled in. No arrive call is made.</p>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="alert critical"><i data-ic="ban"></i><div><b>Invite cancelled</b>TA cancelled this visit.</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="user-plus"></i>Record unscheduled arrival</button>
+        <button class="btn btn-outline" style="width:100%"><i data-ic="qr"></i>Scan again</button>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="alert warning"><i data-ic="refresh"></i><div><b>Invite replaced: candidate was rescheduled</b>Ask for the newer invite, or record a walk-in.</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="user-plus"></i>Record unscheduled arrival</button>
+        <button class="btn btn-outline" style="width:100%"><i data-ic="search"></i>Search by name</button>
+      </div>
+      <div class="card gate-card" style="position:static">
+        <div class="alert critical"><i data-ic="alert"></i><div><b>QR not recognised</b>Try again, or search by name or phone.</div></div>
+        <button class="btn btn-primary" data-primary style="width:100%"><i data-ic="search"></i>Search by name</button>
+        <button class="btn btn-outline" style="width:100%"><i data-ic="qr"></i>Scan again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 4. PASS PICKER -->
+<section class="screen" id="g-pass-picker" aria-label="Pass picker">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>PassPickerSheet</b> · bottom sheet · free keys only are tappable (AC 5, 8)</div>
+  <div class="frame gate-ui" style="min-height:560px">
+    <div class="scrim"></div>
+    <div class="sheet bottom" role="dialog" aria-modal="true" aria-label="Choose pass">
+      <div class="sheet-h"><div><h3>Admit R. Iyer — choose a pass</h3><div class="muted">4 of 15 passes free</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="pass-grid">
+          <button class="pk u" disabled>1<small>in use</small></button><button class="pk u" disabled>2<small>in use</small></button><button class="pk">3</button><button class="pk sel" aria-pressed="true">4</button><button class="pk u" disabled>5<small>in use</small></button>
+          <button class="pk u" disabled>6<small>in use</small></button><button class="pk u" disabled>7<small>in use</small></button><button class="pk b" disabled>8<small>blocked</small></button><button class="pk u" disabled>9<small>in use</small></button><button class="pk">10</button>
+          <button class="pk u" disabled>11<small>in use</small></button><button class="pk u" disabled>12<small>in use</small></button><button class="pk u" disabled>13<small>in use</small></button><button class="pk">14</button><button class="pk u" disabled>15<small>in use</small></button>
+        </div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" data-primary>Admit with pass #4</button></div>
+    </div>
+  </div>
+  <div class="frame-notes">If another guard takes the pass first (RF1), the sheet shows "Pass #4 was just taken — choose another" and refreshes the keys; no duplicate pass is ever shown.</div>
+</section>
+
+<!-- ================================================================ 5. EXIT OUTCOME -->
+<section class="screen" id="g-exit" aria-label="Exit outcome">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>ExitOutcomeSheet</b> · pass outcome is required, no default (AC 9, 10)</div>
+  <div class="frame gate-ui" style="min-height:480px">
+    <div class="scrim"></div>
+    <div class="sheet bottom" role="dialog" aria-modal="true" aria-label="Exit">
+      <div class="sheet-h"><div><h3>V. Naik is leaving</h3><div class="muted">Pass #7: was it handed back?</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <button class="btn btn-primary" data-primary><i data-ic="check"></i>Pass returned</button>
+          <button class="btn btn-outline" data-primary><i data-ic="alert"></i>Pass NOT returned</button>
+          <button class="btn btn-outline" data-primary><i data-ic="ban"></i>Pass lost</button>
+        </div>
+        <p class="hint">"Not returned" and "lost" block pass #7 until an Admin clears it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 6. BACK-ENTRY -->
+<section class="screen" id="g-back-entry" aria-label="Back-entry time">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>BackEntryTimeField</b> · after the paper-log fallback (E11, D32) · on arrive, admit, exit, step out, left before admit (FGATE-14)</div>
+  <div class="frame gate-ui" style="min-height:520px">
+    <div class="scrim"></div>
+    <div class="sheet bottom" role="dialog" aria-modal="true" aria-label="Admit with paper-log time">
+      <div class="sheet-h"><div><h3>Admit R. Iyer with pass #4</h3><div class="muted">From the paper log</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="field" style="max-width:360px">
+          <label for="be">When did it happen? (IST)</label>
+          <input id="be" class="input num" value="10:42" inputmode="numeric">
+          <span class="hint">Leave as "now" for live entries. A time more than 60 s ago is saved as back-entered.</span>
+        </div>
+        <div class="row"><span data-fl="back_entered"></span><span class="muted">This entry will be flagged on the dashboard and in reports.</span></div>
+        <div class="err" role="alert"><i data-ic="alert"></i>The time must be today and not in the future.</div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" data-primary>Admit at 10:42</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 7. WALK-IN -->
+<section class="screen" id="g-walkin" aria-label="Walk-in + matches">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>UnscheduledArrivalSheet with MatchSuggestions</b> · picking a match opens the normal Arrive card; no walk-in record is created (AC 12, 13, 22; FGATE-10)</div>
+  <div class="frame gate-ui" style="min-height:620px">
+    <div class="scrim"></div>
+    <aside class="sheet" style="width:min(560px,100%)" role="dialog" aria-modal="true" aria-label="Record unscheduled arrival">
+      <div class="sheet-h"><div><h3>Record unscheduled arrival</h3><div class="muted">The TA decides what happens next. You cannot admit this person.</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="field"><label for="wn">Name</label><input id="wn" class="input" value="Rahul"></div>
+        <div class="field"><label for="wp">Mobile phone</label><input id="wp" class="input num" value="98" inputmode="tel"><span class="hint">India mobile, 10 digits. +91 is added for you.</span></div>
+        <div><b>Is this someone already expected today?</b></div>
+        <div class="gate-col">
+          <button class="grow-row" style="text-align:left"><div class="main"><div class="nm">Rahul Mehta</div><div class="muted">Data Engineer · slot 12:00 · ••••4821</div></div><span data-sb="scheduled"></span></button>
+          <button class="grow-row" style="text-align:left"><div class="main"><div class="nm">Rahul Verma</div><div class="muted">QA Engineer · slot 15:30 · ••••9810</div></div><span data-sb="scheduled"></span></button>
+        </div>
+        <div class="field"><label for="wnote">Note (optional)</label><input id="wnote" class="input" placeholder="Who they are here to see"><span class="hint">Don't enter phone numbers or emails.</span></div>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" data-primary>Not in the list — alert TA</button></div>
+    </aside>
+  </div>
+  <div class="frame-notes">After "alert TA": toast "TA has been alerted"; the person appears in Pending walk-ins until a TA resolves them.</div>
+</section>
+
+<!-- ================================================================ 8. PENDING WALK-INS -->
+<section class="screen" id="g-pending" aria-label="Pending walk-ins">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>PendingUnscheduledSheet</b> · walk-ins waiting for TA · name and phone shown as entered (AC 28; FGATE-11)</div>
+  <div class="frame gate-ui" style="min-height:520px">
+    <div class="scrim"></div>
+    <aside class="sheet" style="width:min(560px,100%)" role="dialog" aria-modal="true" aria-label="Pending walk-ins">
+      <div class="sheet-h"><div><h3>Walk-ins waiting for TA <span class="count">2</span></h3><div class="muted">Read only. TA adds, links or turns away.</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="grow-row"><div class="main"><div class="nm">Rahul Mehta</div><div class="muted">+91 98111 24821 · at the gate since 09:52</div></div><span class="timer">38m</span></div>
+        <div class="grow-row"><div class="main"><div class="nm">Neha Kulkarni</div><div class="muted">+91 99000 31207 · at the gate since 10:20</div></div><span class="timer">10m</span></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================================================================ 9. PASSES -->
+<section class="screen" id="g-passes" aria-label="Passes + block">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>PassesSheet + BlockPassDialog</b> · see every pass and block a lost one; only Admin unblocks (AC 9; FGATE-12)</div>
+  <div class="frame gate-ui" style="min-height:640px">
+    <div class="scrim"></div>
+    <aside class="sheet" style="width:min(560px,100%)" role="dialog" aria-modal="true" aria-label="Passes">
+      <div class="sheet-h"><div><h3>Passes</h3><div class="muted">4 free · 10 in use · 1 blocked</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="pass-grid">
+          <button class="pk u">1<small>R. Iyer</small></button><button class="pk u">2<small>V. Naik</small></button><button class="pk">3</button><button class="pk">4</button><button class="pk u">5<small>T. Gupta</small></button>
+          <button class="pk u">6<small>S. Pillai</small></button><button class="pk u">7<small>M. Rao</small></button><button class="pk b">8<small>lost</small></button><button class="pk u">9<small>K. Das</small></button><button class="pk">10</button>
+          <button class="pk u">11<small>P. Shah</small></button><button class="pk u">12<small>A. Bose</small></button><button class="pk u">13<small>J. Roy</small></button><button class="pk">14</button><button class="pk u">15<small>D. Sen</small></button>
+        </div>
+        <p class="hint">Tap a free pass to report it lost or not returned.</p>
+      </div>
+    </aside>
+    <div class="overlay" style="z-index:60">
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="Block pass 10">
+        <div class="sheet-b"><h3 style="font-size:var(--fs-h3)">Block pass #10?</h3><p class="muted">It cannot be given out until an Admin clears it.</p>
+          <div class="pillset" role="radiogroup" aria-label="Reason"><button class="pill-toggle on" role="radio" aria-checked="true">Lost</button><button class="pill-toggle" role="radio" aria-checked="false">Not returned</button></div>
+        </div>
+        <div class="sheet-f" style="border-radius:0 0 14px 14px"><button class="btn btn-outline">Cancel</button><button class="btn btn-destructive">Block pass #10</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ 10. END OF DAY -->
+<section class="screen" id="g-eod" aria-label="End of day">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>EndOfDaySheet + CloseOpenDialog</b> · today only, URL stays <code>/gate</code> · no "scheduled, never arrived" section for Security (AC 16, 18, 19; FGATE-13)</div>
+  <div class="frame gate-ui" style="min-height:700px">
+    <div class="scrim"></div>
+    <aside class="sheet" style="width:min(620px,100%)" role="dialog" aria-modal="true" aria-label="End of day">
+      <div class="sheet-h"><div><h3>End of day · Sat 12 Dec</h3><div class="muted">Close everyone who is still in, using the paper log time.</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div><b>Still inside <span class="count">1</span></b></div>
+        <div class="grow-row"><div class="main"><div class="nm">S. Pillai</div><div class="muted">Java Senior · pass #6 · admitted 16:05</div></div><span data-sb="inside"></span><button class="btn btn-outline">Close…</button></div>
+        <div><b>Stepped out <span class="count">1</span></b></div>
+        <div class="grow-row"><div class="main"><div class="nm">J. Roy</div><div class="muted">UI Developer · stepped out 17:40</div></div><span data-sb="stepped_out"></span><button class="btn btn-outline">Close…</button></div>
+      </div>
+    </aside>
+    <div class="overlay" style="z-index:60">
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="Close S. Pillai">
+        <div class="sheet-b">
+          <h3 style="font-size:var(--fs-h3)">Close S. Pillai (inside, pass #6)</h3>
+          <div class="field"><label for="ct">Left at (IST)</label><input id="ct" class="input num" value="18:20"></div>
+          <div class="field"><span class="lbl">Pass #6</span><div class="pillset" role="radiogroup" aria-label="Pass outcome"><button class="pill-toggle" role="radio" aria-checked="false">Returned</button><button class="pill-toggle" role="radio" aria-checked="false">Not returned</button><button class="pill-toggle" role="radio" aria-checked="false">Lost</button></div><span class="err"><i data-ic="alert"></i>Choose what happened to the pass.</span></div>
+          <div class="field"><label for="cr">Reason</label><input id="cr" class="input" value="Exit not recorded, from paper log"><span class="hint">Don't enter phone numbers or emails.</span></div>
+        </div>
+        <div class="sheet-f" style="border-radius:0 0 14px 14px"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" disabled>Close visit</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="frame-notes">For a Stepped out visit the pass picker is hidden and no pass outcome is sent (they already handed it back or it was recorded at step-out).</div>
+</section>
+
+<!-- ================================================================ 11. OFFLINE -->
+<section class="screen" id="g-offline" aria-label="Offline">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>Offline</b> · after 3 s without network · everything disabled, lists stay visible (AC 11, 25)</div>
+  <div class="frame gate-ui">
+    <div class="banner" role="alert"><i data-ic="signal-off"></i>Offline: use paper log</div>
+    <div class="gate-top">
+      <div class="brand"><span class="logo">IVM</span><span>Gate</span></div>
+      <div class="who"><b>Ramesh K.</b><span class="muted meta">Last updated 10:42:18 IST</span></div>
+      <div class="right"><span class="live" data-c="offline"><i></i>Offline</span><button class="btn btn-outline"><i data-ic="lock"></i>Lock</button></div>
+    </div>
+    <div class="gate-body">
+      <div class="gate-col">
+        <button class="scan" data-primary disabled style="opacity:.5"><i data-ic="qr"></i>Scan QR</button>
+        <div class="input-wrap gate-search"><i data-ic="search"></i><input class="input" placeholder="Search name or phone" aria-label="Search name or phone" disabled></div>
+        <div class="grow-row"><div class="main"><div class="nm">R. Iyer</div><div class="muted">QA Engineer · slot 10:30 · ••••5502</div></div><span data-sb="arrived_waiting"></span></div>
+      </div>
+      <aside class="card gate-card"><div class="blocked-reason"><i data-ic="signal-off"></i>Actions are off while offline. Write it in the paper log; enter it later with the paper-log time.</div></aside>
+    </div>
+  </div>
+  <div class="frame-notes">The lock screen and PIN pad are in the <a href="../auth/design.html#a-lock">auth design</a>; the gate only reacts to it.</div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

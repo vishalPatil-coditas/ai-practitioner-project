@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Admin feature design</title>
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer"><b>IVM · Admin</b><nav id="viewer-nav" aria-label="Screens"></nav><small>Static design for UX review · uses src/styles</small></header>
+<main class="stage">
+
+<div class="intro">
+  <h1>Admin feature design</h1>
+  <p>Routes <code>/admin/users</code>, <code>/admin/settings?tab=</code>, <code>/admin/audit?tab=log|tools</code>. Admin only. Settings also in <code>layout.html#s-admin</code>. <a href="SPEC.md">SPEC.md</a> · <a href="plan.md">plan.md</a> · <a href="tasks.md">tasks.md</a>.</p>
+  <ul><li><span class="vt" data-k="built">Built</span> matches the app · <span class="vt" data-k="change">Change</span> must change as shown · <span class="vt" data-k="new">To build</span> designed here first. Today all three are tabs on one <code>/admin</code> page.</li></ul>
+</div>
+
+<section class="screen" id="ad-users" aria-label="Users">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Users</b> · role and status filters, search, 25-per-page pager, menu by state, own row limited (AC 24–28; FADM-6)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="admin" data-role="admin"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Users</h1><p>Staff accounts</p></div><div class="actions"><button class="btn btn-primary"><i data-ic="plus"></i>New user</button></div></div>
+      <div class="toolbar"><div class="input-wrap"><i data-ic="search"></i><input class="input" placeholder="Search name or username" aria-label="Search"></div><select class="select" aria-label="Role"><option>All roles</option></select><select class="select" aria-label="Status"><option>Active</option></select></div>
+      <div class="tbl-wrap"><table><caption class="sr">Users</caption><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+        <tr><td class="name">Asha Rao (you)</td><td>asha.rao</td><td>Admin</td><td>Active</td><td><button class="btn btn-ghost btn-sm">Edit</button> <span class="muted meta">Reset and deactivate are off for your own account</span></td></tr>
+        <tr><td class="name">Ramesh K.</td><td>ramesh.k</td><td>Security</td><td><span class="fl"><i data-ic="lock"></i>Locked</span></td><td><button class="btn btn-ghost btn-sm">Edit</button> <button class="btn btn-ghost btn-sm">Reset PIN…</button> <button class="btn btn-ghost btn-sm">Unlock</button> <button class="btn btn-ghost btn-sm">Deactivate…</button></td></tr>
+      </tbody></table></div>
+      <div class="pager"><span>1–25 of 31</span><span class="row"><button class="btn btn-outline btn-sm" disabled>Previous</button><button class="btn btn-outline btn-sm">Next</button></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="ad-reveal" aria-label="Credential reveal">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>CredentialRevealDialog</b> · shown once; Esc and outside click do not close it (AC 1; FADM-7)</div>
+  <div class="frame" style="padding:24px"><div class="dialog" role="dialog" aria-label="New PIN" style="margin:0 auto"><div class="sheet-b"><h3 style="font-size:var(--fs-h3)">PIN for Ramesh K.</h3><p class="muted">Give it to them in person. It is shown only now.</p><div class="row"><span class="ph" style="font-size:24px;height:44px;padding:0 16px">482 917</span><button class="btn btn-outline btn-sm"><i data-ic="copy"></i>Copy</button></div></div><div class="sheet-f"><button class="btn btn-primary">I have noted it</button></div></div></div>
+</section>
+
+<section class="screen" id="ad-settings" aria-label="Settings">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Settings with tabs</b> · General · Passes · Alerts &amp; operations · Invite email · Retention · sticky save bar · E8 confirmation when lowering passes (AC 5–7, 18, 29; FADM-9)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="admin" data-role="admin"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Settings</h1><p>Changes apply to everyone as soon as you save.</p></div></div>
+      <div class="kbd-tabs" role="tablist"><button class="tab" role="tab" aria-selected="false">General</button><button class="tab" role="tab" aria-selected="true">Passes</button><button class="tab" role="tab" aria-selected="false">Alerts &amp; operations</button><button class="tab" role="tab" aria-selected="false">Invite email</button><button class="tab" role="tab" aria-selected="false">Retention</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px">
+        <section class="card"><div class="card-h"><h3>Pass numbers</h3></div><div class="card-b"><div class="field"><label for="pn">Numbers</label><input id="pn" class="input num" value="1-10"><span class="hint">Ranges and commas, up to 200 numbers (1–9999).</span></div></div></section>
+        <section class="card"><div class="card-h"><h3>Blocked passes</h3></div><div class="card-b"><div class="row" style="justify-content:space-between"><span><span class="pn">8</span> Lost · blocked by Ramesh K. 11 Dec</span><button class="btn btn-outline btn-sm">Unblock…</button></div></div></section>
+      </div>
+      <div class="alert warning" style="margin-top:16px"><i data-ic="alert"></i><div><b>12 people are inside but you are lowering to 10 passes</b>Passes 11–15 stop being offered. Admissions stay blocked until fewer than 10 are inside.<div class="row" style="margin-top:8px"><button class="btn btn-outline btn-sm">Go back</button><button class="btn btn-primary btn-sm">Save anyway</button></div></div></div>
+      <div class="savebar"><span class="fl"><i data-ic="pencil"></i>Unsaved changes</span><span class="muted" style="flex:1">Last saved Fri 11 Dec, 18:04 by Asha Rao</span><button class="btn btn-outline">Discard</button><button class="btn btn-primary">Save settings</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="ad-invite" aria-label="Invite template">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Invite email tab</b> · placeholder palette, validation, preview in a sandboxed iframe (AC 8, 9, 19; FADM-10)</div>
+  <div class="frame" style="padding:24px"><div class="form-grid">
+    <div class="field"><label for="is">Invite subject</label><input id="is" class="input" value="Your interview on {{date}} at {{time}}"></div>
+    <div class="field"><span class="lbl">Placeholders</span><div class="pillset"><span class="ph">{{candidateName}}</span><span class="ph">{{date}}</span><span class="ph">{{time}}</span><span class="ph">{{qrImage}}</span><span class="ph">{{privacyNotice}}</span></div></div>
+    <div class="field full"><label for="ib">Invite body</label><textarea id="ib" class="textarea" aria-invalid="true" aria-describedby="ibe">Hello {{candidateName}}, …</textarea><div class="err" id="ibe"><i data-ic="alert"></i>The body must include {{privacyNotice}}.</div></div>
+    <div class="full row"><button class="btn btn-outline"><i data-ic="eye"></i>Preview…</button><span class="muted meta">Preview uses your unsaved text.</span></div>
+  </div></div>
+</section>
+
+<section class="screen" id="ad-audit" aria-label="Audit log">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>Audit log</b> · filters in the URL, "Load more" by cursor, before/after diff (AC 11, 12, 22, 32; FADM-12)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="admin" data-role="admin"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Audit</h1><p>Who changed what, when, from which device</p></div></div>
+      <div class="kbd-tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Log</button><button class="tab" role="tab" aria-selected="false">Data tools</button></div>
+      <div class="toolbar"><select class="select" aria-label="Entity"><option>Visit</option></select><input class="input" style="width:220px" placeholder="Entity id" aria-label="Entity id"><select class="select" aria-label="Action"><option>All actions</option></select><button class="btn btn-outline"><i data-ic="calendar"></i>Today</button></div>
+      <div class="tbl-wrap"><table><caption class="sr">Audit feed</caption><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Change</th></tr></thead><tbody>
+        <tr><td class="num">10:41</td><td>Ramesh K.</td><td>visit.admitted</td><td>status waiting → inside · pass 4</td></tr>
+        <tr><td class="num">09:12</td><td>Former user</td><td>settings.updated</td><td>graceMinutes 10 → 15</td></tr>
+      </tbody></table></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn btn-outline">Load more</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="ad-tools" aria-label="Data tools">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Data tools</b> · <code>/admin/audit?tab=tools</code> · correction (changed fields only, reason ≥ 10), anonymise (typed word), retention run (AC 13–16, 20, 21, 30, 31; FADM-13..15)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start">
+    <section class="card"><div class="card-h"><h3>Correct a visit</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label for="cf">Find visit</label><input id="cf" class="input" value="K. Das · 12 Dec"></div>
+      <div class="field"><label for="cs">Status</label><select id="cs" class="select"><option>Exited</option></select></div>
+      <div class="field"><label for="ce">Exited at (IST)</label><input id="ce" class="input num" value="18:20"></div>
+      <div class="field"><label for="cr">Reason</label><input id="cr" class="input"><span class="hint">At least 10 characters. Don't enter phone numbers or emails.</span></div>
+      <button class="btn btn-primary" disabled>Save correction</button>
+    </div></section>
+    <section class="card"><div class="card-h"><h3>Anonymise a candidate</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
+      <div class="alert critical"><i data-ic="alert"></i><div><b>This cannot be undone</b>Name, email and phone are removed; visit history is kept without them.</div></div>
+      <div class="field"><label for="ar">Reason</label><input id="ar" class="input" value="Deletion request #142"></div>
+      <div class="field"><label for="aw">Type ANONYMISE to confirm</label><input id="aw" class="input" value="ANONY"></div>
+      <button class="btn btn-destructive" disabled>Anonymise</button>
+    </div></section>
+    <section class="card"><div class="card-h"><h3>Retention</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
+      <p class="muted">Anonymises visits older than 6 months. Runs every night; run it now only if asked.</p>
+      <div class="field"><label for="rw">Type RUN to confirm</label><input id="rw" class="input"></div>
+      <button class="btn btn-outline" disabled>Run retention now</button>
+    </div></section>
+  </div></div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

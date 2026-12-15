@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IVM — Scheduling feature design</title>
+<link rel="stylesheet" href="../../styles/globals.css">
+<link rel="stylesheet" href="../../../design-kit/kit.css">
+</head>
+<body>
+<header class="viewer"><b>IVM · Scheduling</b><nav id="viewer-nav" aria-label="Screens"></nav><small>Static design for UX review · uses src/styles</small></header>
+<main class="stage">
+
+<div class="intro">
+  <h1>Scheduling feature design</h1>
+  <p>Routes <code>/schedule</code>, <code>/schedule/import</code>, <code>/requirements</code>. TA and Admin. Day view also in <code>layout.html#s-schedule</code>. <a href="SPEC.md">SPEC.md</a> · <a href="plan.md">plan.md</a> · <a href="tasks.md">tasks.md</a>.</p>
+  <ul><li><span class="vt" data-k="built">Built</span> matches the app · <span class="vt" data-k="change">Change</span> must change as shown · <span class="vt" data-k="new">To build</span> designed here first.</li></ul>
+</div>
+
+<section class="screen" id="s-day" aria-label="Day view">
+  <div class="frame-label"><span class="vt" data-k="built">Built</span><b>Day view</b> · <code>/schedule?date=</code> · groups in server order, invite status, row menu (AC 1, 11, 27)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="schedule" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Schedule</h1><p>Sat 12 Dec 2026 · times in IST</p></div><div class="actions"><a class="btn btn-outline"><i data-ic="upload"></i>Import CSV / Excel</a><button class="btn btn-primary"><i data-ic="plus"></i>Add visit</button></div></div>
+      <div class="alert warning"><i data-ic="mail-x"></i><div><b>1 invite failed</b>Phone this candidate — the email did not arrive.</div></div>
+      <div class="group-h"><h2>Java Senior Engineer</h2><span class="ph">JR-1042</span><span class="muted">2 visits</span></div>
+      <div class="tbl-wrap"><table><caption class="sr">Java Senior visits</caption>
+        <thead><tr><th>Slot</th><th>Candidate</th><th>Phone</th><th>Invite</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+        <tr><td class="num"><b>10:00</b></td><td><div class="name">A. Sharma</div><div class="cell-sub">a.sharma@example.com</div></td><td class="num">+91 98•••• 4417</td><td>Delivered</td><td><span data-sb="inside"></span></td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="More"><i data-ic="more"></i></button></td></tr>
+        <tr><td class="num"><b>10:30</b></td><td><div class="name">K. Das</div><div class="cell-sub">k.das@example.com</div></td><td class="num">+91 90•••• 2208</td><td><span data-fl="invite_problem"></span></td><td><span data-sb="scheduled"></span></td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="More"><i data-ic="more"></i></button></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="s-form" aria-label="Add / edit visit">
+  <div class="frame-label"><span class="vt" data-k="change">Change</span><b>VisitFormDialog</b> · duplicate check on blur (Save disabled), India phone to E.164, after-hours warning, name/phone change confirm (AC 2, 3, 21, 31, 32, 34; FSCH-7)</div>
+  <div class="frame tall">
+    <div data-slot="appbar" data-active="schedule" data-role="ta"></div>
+    <div class="scrim"></div>
+    <aside class="sheet" role="dialog" aria-modal="true" aria-label="Edit visit">
+      <div class="sheet-h"><div><h3>Edit visit</h3><div class="muted meta">Sat 12 Dec</div></div><button class="btn btn-ghost btn-icon" aria-label="Close"><i data-ic="x"></i></button></div>
+      <div class="sheet-b">
+        <div class="field"><label for="v1">Candidate name</label><input id="v1" class="input" value="K. Das"></div>
+        <div class="field"><label for="v2">Email</label><input id="v2" class="input" value="k.das@example.com"></div>
+        <div class="alert warning"><i data-ic="alert"></i><div><b>Possible duplicate</b>A visit for this email already exists on 12 Dec. <a>Open existing visit</a></div></div>
+        <div class="field"><label for="v3">Mobile phone</label><input id="v3" class="input num" value="12345" aria-invalid="true" aria-describedby="v3e"><div class="err" id="v3e"><i data-ic="alert"></i>Enter a 10-digit India mobile number.</div></div>
+        <div class="form-grid"><div class="field"><label for="v4">Slot start</label><input id="v4" class="input num" value="18:30"></div><div class="field"><label for="v5">Slot end</label><input id="v5" class="input num" value="19:30"></div></div>
+        <p class="hint">Ends after office closing (19:00). You can still save.</p>
+      </div>
+      <div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary" disabled>Save</button></div>
+    </aside>
+  </div>
+</section>
+
+<section class="screen" id="s-conflict" aria-label="Conflict + reschedule">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>ConflictBanner (412) and RescheduleDialog</b> (AC 7, 8; FSCH-8, FSCH-9)</div>
+  <div class="frame" style="padding:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="alert warning"><i data-ic="refresh"></i><div><b>This record was changed by someone else.</b>Load the latest version, or reapply only the fields you edited.<div class="row" style="margin-top:8px"><button class="btn btn-outline btn-sm">Load latest</button><button class="btn btn-primary btn-sm">Reapply my changes</button></div></div></div>
+    <div class="dialog" role="dialog" aria-label="Reschedule" style="width:auto"><div class="sheet-b"><h3 style="font-size:var(--fs-h3)">Reschedule K. Das</h3><div class="form-grid"><div class="field"><label for="r1">New date</label><input id="r1" class="input num" value="2026-12-14"></div><div class="field"><label for="r2">Slot</label><input id="r2" class="input num" value="11:00"></div></div><p class="hint">The old invite stops working; a new one is emailed.</p></div><div class="sheet-f"><button class="btn btn-outline">Cancel</button><button class="btn btn-primary">Reschedule</button></div></div>
+  </div></div>
+</section>
+
+<section class="screen" id="s-import" aria-label="Import">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Import</b> · <code>/schedule/import?batch=</code> · upload → preview → commit / discard (AC 13–17, 22–24, 33, 36; FSCH-11)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="schedule" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Import visits</h1><p>visits-12-dec.xlsx · 48 rows · nothing is created until you import</p></div><div class="actions"><a class="btn btn-outline"><i data-ic="download"></i>Template</a><button class="btn btn-outline">Discard import</button></div></div>
+      <div class="alert" style="margin-bottom:12px"><i data-ic="info"></i><div><b>Extra columns ignored</b>"Notes 2" is not a template column.</div></div>
+      <div class="metrics" style="margin-bottom:12px"><div class="tile"><span class="lbl">Rows</span><span class="val">48</span></div><div class="tile"><span class="lbl">Ready</span><span class="val">45</span></div><div class="tile"><span class="lbl">Problems</span><span class="val">3</span></div><div class="tile"><span class="lbl">Duplicates</span><span class="val">1</span></div></div>
+      <div class="tbl-wrap"><table><caption class="sr">Preview</caption><thead><tr><th>Row</th><th>Candidate</th><th>Date / slot</th><th>Result</th></tr></thead><tbody>
+        <tr><td class="num">Row 2</td><td>A. Kumar</td><td class="num">12 Dec 10:00</td><td><span class="fl" data-f="ready">OK</span></td></tr>
+        <tr><td class="num">Row 7</td><td>B. Singh</td><td class="num">12 Dec 25:00</td><td><span class="err"><i data-ic="alert"></i>Slot: use HH:mm (00:00–23:59)</span></td></tr>
+        <tr><td class="num">Row 9</td><td>C. Rao</td><td class="num">12 Dec 11:00</td><td><span class="err"><i data-ic="alert"></i>Duplicate: already scheduled that day</span></td></tr>
+      </tbody></table></div>
+      <div class="savebar"><label class="row"><span class="check"></span>Skip 3 problem rows</label><span style="flex:1"></span><button class="btn btn-primary" disabled>Import 45 visits</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="s-requirements" aria-label="Requirements">
+  <div class="frame-label"><span class="vt" data-k="new">To build</span><b>Requirements</b> · <code>/requirements</code> · show archived, code read-only on edit (AC 18, 19, 26, 30; FSCH-12)</div>
+  <div class="frame">
+    <div data-slot="appbar" data-active="requirements" data-role="ta"></div>
+    <div class="page">
+      <div class="page-h"><div><h1>Requirements</h1><p>Job openings candidates are scheduled for</p></div><div class="actions"><label class="row"><span class="switch"></span>Show archived</label><button class="btn btn-primary"><i data-ic="plus"></i>New requirement</button></div></div>
+      <div class="tbl-wrap"><table><caption class="sr">Requirements</caption><thead><tr><th>Code</th><th>Title</th><th>Visits today</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+        <tr><td><span class="ph">JR-1042</span></td><td class="name">Java Senior Engineer</td><td class="num">14</td><td><button class="btn btn-ghost btn-sm">Edit</button> <button class="btn btn-ghost btn-sm">Archive…</button></td></tr>
+        <tr><td><span class="ph">JR-1051</span></td><td class="name">QA Engineer</td><td class="num">9</td><td><button class="btn btn-ghost btn-sm">Edit</button> <button class="btn btn-ghost btn-sm">Archive…</button></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="../../../design-kit/kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+/*
+  Viewer chrome for the feature design files (frontend/src/features/<feature>/design.html).
+  Not part of the app. The app's own look comes from src/styles/ (tokens.css, ui.css),
+  which every design.html links directly, so designs and the build use the same CSS.
+*/
+.viewer{position:sticky;top:0;z-index:100;background:#0B1626;color:#fff;display:flex;gap:16px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+.viewer b{font-size:15px;letter-spacing:.02em}
+.viewer nav{display:flex;gap:6px;flex-wrap:wrap}
+.viewer nav a{background:#1C2F4A;border:1px solid #38506F;color:#E6EEF8;border-radius:6px;padding:5px 10px;font-size:14px;text-decoration:none}
+.viewer nav a:hover{background:#fff;color:#0B1626}
+.viewer small{color:#9FB3CC;margin-left:auto}
+.stage{padding:24px 16px 72px;display:flex;flex-direction:column;gap:48px}
+.screen{scroll-margin-top:64px}
+.frame-label{max-width:1440px;margin:0 auto 8px;font-size:14px;color:#2B3A4F;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frame-label code{background:#fff;border-radius:4px;padding:1px 6px}
+.frame-notes{max-width:1440px;margin:10px auto 0;font-size:14px;color:#2B3A4F}
+.frame-notes ul{margin:4px 0 0;padding-left:20px}
+.vt{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;border:1px solid}
+.vt[data-k=built]{background:#E3F4EA;color:#14532D;border-color:#86C9A0}
+.vt[data-k=new]{background:#FFF4D6;color:#713F12;border-color:#E3BC5C}
+.vt[data-k=change]{background:#E6EEFB;color:#1E3A8A;border-color:#93AEE0}
+.intro{max-width:1440px;margin:0 auto;background:#fff;border:1px solid #8E9BAD;border-radius:12px;padding:16px 20px;font-size:15px}
+.intro h1{font-size:22px;margin-bottom:6px}
+.intro ul{margin:6px 0 0;padding-left:20px}
+/* overlay helpers: centre a dialog over a frame */
+.overlay{position:absolute;inset:0;display:grid;place-items:center;z-index:50}
+.frame.tall{min-height:760px}
