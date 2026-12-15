@@ -12,6 +12,9 @@ const config: Config = {
   maxWorkers: 1,
   testTimeout: 60_000,
   passWithNoTests: true,
+  // Exit once all suites finish: a leftover handle (DB pool / socket) otherwise keeps Jest alive until CI's 6h kill.
+  // globalTeardown still runs first, so the per-run database is dropped.
+  forceExit: true,
 };
 
 export default config;
